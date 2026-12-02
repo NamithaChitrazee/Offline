@@ -3,6 +3,10 @@
 #include "Offline/TrkHitReco/inc/TrainBkgDiag.hxx"
 
 #include <algorithm>
+#include <fstream>
+#include <map>
+#include <stdexcept>
+#include <string>
 #include <vector>
 #include <limits>
 
@@ -19,6 +23,7 @@ namespace mu2e
     sigmask_          (config.value().sigmsk()),
     testflag_         (config.value().testflag()),
     kerasW_           (config.value().kerasWeights()),
+    kerasNorm_        (config.value().kerasNorm()),
     diag_             (config.value().diag())
   {
   }
@@ -26,10 +31,34 @@ namespace mu2e
 
   //---------------------------------------------------------------------------------------
   void DBSClusterer::init() {
-    // Add Classifier init here (see TNTClusterer for example)
-     ConfigFileLookupPolicy configFile;
-     auto kerasWgtsFile = configFile(kerasW_);
-     sofiePtr_          = std::make_shared<TMVA_SOFIE_TrainBkgDiag::Session>(kerasWgtsFile);
+    ConfigFileLookupPolicy configFile;
+
+    // Load SOFIE keras model
+    auto kerasWgtsFile = configFile(kerasW_);
+    sofiePtr_          = std::make_shared<TMVA_SOFIE_TrainBkgDiag::Session>(kerasWgtsFile);
+
+    // Load z-score normalization constants
+    // Expected format (one line per feature): <name> <mean> <std>
+    // Order must match kerasvars: crho, zdiff, phidiff, nactive, rmscrho, rmsctime, rmscphi
+    static const std::array<std::string,7> kFeatureNames = {
+      "crho","zdiff","phidiff","nactive","rmscrho","rmsctime","rmscphi"
+    };
+    std::map<std::string,size_t> nameToIdx;
+    for (size_t i = 0; i < kFeatureNames.size(); ++i) nameToIdx[kFeatureNames[i]] = i;
+
+    auto normFile = configFile(kerasNorm_);
+    std::ifstream fin(normFile);
+    if (!fin.is_open())
+      throw std::runtime_error("DBSClusterer: cannot open normalization file: " + normFile);
+
+    std::string name; float mean, std;
+    while (fin >> name >> mean >> std) {
+      auto it = nameToIdx.find(name);
+      if (it != nameToIdx.end()) {
+        normMean_[it->second] = mean;
+        normStd_ [it->second] = (std > 0.f ? std : 1.f);
+      }
+    }
   }
 
 
@@ -256,15 +285,22 @@ namespace mu2e
       if(dphi_rel > phimax) phimax = dphi_rel;
       sqrSumDeltaPhi  += dphi_rel*dphi_rel;
     }
-    // Fill mva input variables
+    // Fill mva input variables (order must match training: crho, zdiff, phidiff, nactive, rmscrho, rmsctime, rmscphi)
+    // Note: nhits counts all straw hits; training used nactive (active-flagged only).
+    // Active flags are not yet set at clustering time, so total nhits is the best available proxy.
     std::array<float,7> kerasvars;
-    kerasvars[0] = cluster.pos().Rho(); // cluster rho, cyl coor
-    kerasvars[1] = zmax - zmin; // zdiff
-    kerasvars[2] = phimax - phimin; // phidiff;
-    kerasvars[3] = nhits;
-    kerasvars[4] = std::sqrt((sqrSumDeltaX+sqrSumDeltaY)/nchits); // RMS of cluster rho
-    kerasvars[5] = std::sqrt(sqrSumDeltaTime/nchits); // RMS of cluster time
-    kerasvars[6] = std::sqrt(sqrSumDeltaPhi/nchits); // RMS of cluster phi
+    kerasvars[0] = cluster.pos().Rho();                              // crho
+    kerasvars[1] = zmax - zmin;                                      // zdiff
+    kerasvars[2] = phimax - phimin;                                  // phidiff
+    kerasvars[3] = nhits;                                            // nactive proxy
+    kerasvars[4] = std::sqrt((sqrSumDeltaX+sqrSumDeltaY)/nchits);  // rmscrho
+    kerasvars[5] = std::sqrt(sqrSumDeltaTime/nchits);               // rmsctime
+    kerasvars[6] = std::sqrt(sqrSumDeltaPhi/nchits);                // rmscphi
+
+    // Apply z-score normalization using training-set statistics
+    for (size_t i = 0; i < kerasvars.size(); ++i)
+      kerasvars[i] = (kerasvars[i] - normMean_[i]) / normStd_[i];
+
     std::vector<float> kerasout = sofiePtr_->infer(kerasvars.data());
     cluster.setKerasQ(kerasout[0]);
   }

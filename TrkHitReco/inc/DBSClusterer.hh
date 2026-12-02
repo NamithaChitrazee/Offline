@@ -39,6 +39,7 @@ namespace mu2e {
         fhicl::Sequence<std::string>  sigmsk{           Name("SignalMask"),       Comment("Signal hit selection mask") };
         fhicl::Atom<bool>             testflag{         Name("TestFlag"),         Comment("Test hit flags") };
         fhicl::Atom<std::string>      kerasWeights{     Name("KerasWeights"),     Comment("Weights for keras model") };
+        fhicl::Atom<std::string>      kerasNorm{        Name("KerasNorm"),        Comment("Z-score normalization constants for keras inputs") };
         fhicl::Atom<int>              diag{             Name("Diag"),             Comment("Diagnosis level"),0 };
       };
 
@@ -65,7 +66,10 @@ namespace mu2e {
       StrawHitFlag            sigmask_;
       bool                    testflag_;
       std::string             kerasW_;
+      std::string             kerasNorm_;
       int                     diag_;
+      std::array<float,7>     normMean_{};  // z-score means  (default 0 = no shift)
+      std::array<float,7>     normStd_ {1.f,1.f,1.f,1.f,1.f,1.f,1.f}; // z-score stds (default 1 = no scale)
       std::shared_ptr<TMVA_SOFIE_TrainBkgDiag::Session> sofiePtr_;
   };
 }
