@@ -39,9 +39,9 @@ namespace mu2e
 
     // Load z-score normalization constants
     // Expected format (one line per feature): <name> <mean> <std>
-    // Order must match kerasvars: crho, zdiff, phidiff, nactive, rmscrho, rmsctime, rmscphi
+    // Order must match kerasvars: crho, zdiff, phidiff, nsh, rmscrho, rmsctime, rmscphi
     static const std::array<std::string,7> kFeatureNames = {
-      "crho","zdiff","phidiff","nactive","rmscrho","rmsctime","rmscphi"
+      "crho","zdiff","phidiff","nsh","rmscrho","rmsctime","rmscphi"
     };
     std::map<std::string,size_t> nameToIdx;
     for (size_t i = 0; i < kFeatureNames.size(); ++i) nameToIdx[kFeatureNames[i]] = i;
@@ -203,42 +203,25 @@ namespace mu2e
       cluster.addHitPosition(hitpos);
       return;
     }
-    float sumWeight(0),crho(0),ctime(0), cz(0), cedep(0), cphi(0);
-    float phi_ref = chcol[cluster.hits().at(0)].phi();
+    float sumWeight(0), cx(0), cy(0), ctime(0), cz(0), cedep(0);
     for (auto& hitIdx : cluster.hits()) {
-      float weight = chcol[hitIdx].nStrawHits();
-      float dt     = chcol[hitIdx].correctedTime();
-      float dr     = sqrtf(chcol[hitIdx].pos().perp2());
-      float dz     = chcol[hitIdx].pos().z();
-      float edep   = chcol[hitIdx].energyDep();
-
+      float weight      = chcol[hitIdx].nStrawHits();
       XYZVectorF hitpos = chcol[hitIdx].pos();
       cluster.addHitPosition(hitpos);
-
-      float dp   = hitpos.phi();
-      float dphi = dp - phi_ref;
-      if (dphi > M_PI)  dphi -= 2*M_PI;
-      if (dphi < -M_PI) dphi += 2*M_PI;
-      float correctedPhi = phi_ref + dphi;
-
-      ctime    += dt*weight;
-      crho     += dr*weight;
-      cphi     += correctedPhi*weight;
-      cz       += dz*weight;
-      cedep    += edep*weight;
+      ctime     += chcol[hitIdx].correctedTime() * weight;
+      cx        += hitpos.x() * weight;
+      cy        += hitpos.y() * weight;
+      cz        += hitpos.z() * weight;
+      cedep     += chcol[hitIdx].energyDep() * weight;
       sumWeight += weight;
     }
-    cphi  /= sumWeight;
-    crho  /= sumWeight;
+    cx    /= sumWeight;
+    cy    /= sumWeight;
     ctime /= sumWeight;
     cz    /= sumWeight;
-    cedep /= sumWeight; //Weighted average energy deposition of a cluster
-
-    if (cphi > M_PI)  cphi -= 2*M_PI;
-    if (cphi < -M_PI) cphi += 2*M_PI;
-
+    cedep /= sumWeight;
     cluster.time(ctime);
-    cluster.pos(XYZVectorF(crho*cos(cphi),crho*sin(cphi),cz));
+    cluster.pos(XYZVectorF(cx, cy, cz));
     cluster.edep(cedep);
   }
 
@@ -285,14 +268,13 @@ namespace mu2e
       if(dphi_rel > phimax) phimax = dphi_rel;
       sqrSumDeltaPhi  += dphi_rel*dphi_rel;
     }
-    // Fill mva input variables (order must match training: crho, zdiff, phidiff, nactive, rmscrho, rmsctime, rmscphi)
-    // Note: nhits counts all straw hits; training used nactive (active-flagged only).
-    // Active flags are not yet set at clustering time, so total nhits is the best available proxy.
+    // Fill mva input variables (order must match training: crho, zdiff, phidiff, nsh, rmscrho, rmsctime, rmscphi)
+    // nsh = total straw hit count, matching the BkgDiag branch of the same name used to produce training data.
     std::array<float,7> kerasvars;
     kerasvars[0] = cluster.pos().Rho();                              // crho
     kerasvars[1] = zmax - zmin;                                      // zdiff
     kerasvars[2] = phimax - phimin;                                  // phidiff
-    kerasvars[3] = nhits;                                            // nactive proxy
+    kerasvars[3] = nhits;                                            // nsh
     kerasvars[4] = std::sqrt((sqrSumDeltaX+sqrSumDeltaY)/nchits);  // rmscrho
     kerasvars[5] = std::sqrt(sqrSumDeltaTime/nchits);               // rmsctime
     kerasvars[6] = std::sqrt(sqrSumDeltaPhi/nchits);                // rmscphi
