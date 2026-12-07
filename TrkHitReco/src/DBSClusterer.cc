@@ -285,6 +285,12 @@ namespace mu2e
 
     std::vector<float> kerasout = sofiePtr_->infer(kerasvars.data());
     cluster.setKerasQ(kerasout[0]);
+    if (diag_ > 0)
+      std::cout << "[DBSClusterer] kerasvars crho=" << kerasvars[0]
+                << " zdiff=" << kerasvars[1] << " phidiff=" << kerasvars[2]
+                << " nsh=" << kerasvars[3] << " rmscrho=" << kerasvars[4]
+                << " rmsctime=" << kerasvars[5] << " rmscphi=" << kerasvars[6]
+                << " kerasQ=" << kerasout[0] << std::endl;
   }
 
 }
