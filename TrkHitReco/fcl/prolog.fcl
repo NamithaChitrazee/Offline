@@ -18,6 +18,7 @@ TrkHitReco :{
       SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
       KerasWeights    : "Offline/TrkHitReco/data/TrainBkgDiag.dat"
       KerasNorm       : "Offline/TrkHitReco/data/TrainBkgDiagNorm.dat"
+      Diag            : 0
    }
 
    TNTClusterer : {
