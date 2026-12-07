@@ -280,16 +280,17 @@ namespace mu2e
     kerasvars[6] = std::sqrt(sqrSumDeltaPhi/nchits);                // rmscphi
 
     // Apply z-score normalization using training-set statistics
+    std::array<float,7> rawvars = kerasvars;
     for (size_t i = 0; i < kerasvars.size(); ++i)
       kerasvars[i] = (kerasvars[i] - normMean_[i]) / normStd_[i];
 
     std::vector<float> kerasout = sofiePtr_->infer(kerasvars.data());
     cluster.setKerasQ(kerasout[0]);
     if (diag_ > 0)
-      std::cout << "[DBSClusterer] kerasvars crho=" << kerasvars[0]
-                << " zdiff=" << kerasvars[1] << " phidiff=" << kerasvars[2]
-                << " nsh=" << kerasvars[3] << " rmscrho=" << kerasvars[4]
-                << " rmsctime=" << kerasvars[5] << " rmscphi=" << kerasvars[6]
+      std::cout << "[DBSClusterer] kerasvars crho=" << rawvars[0]
+                << " zdiff=" << rawvars[1] << " phidiff=" << rawvars[2]
+                << " nsh=" << rawvars[3] << " rmscrho=" << rawvars[4]
+                << " rmsctime=" << rawvars[5] << " rmscphi=" << rawvars[6]
                 << " kerasQ=" << kerasout[0] << std::endl;
   }
 
