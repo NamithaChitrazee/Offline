@@ -18,6 +18,9 @@ TrkHitReco :{
       SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
       KerasWeights    : "Offline/TrkHitReco/data/TrainBkgDiag.dat"
       KerasNorm       : "Offline/TrkHitReco/data/TrainBkgDiagNorm.dat"
+      AbsorbDeltaTime : 25
+      AbsorbDeltaZ    : 200
+      AbsorbDeltaXY   : 100
       Diag            : 0
    }
 
@@ -168,7 +171,7 @@ TrkHitReco : {
       MinEdep              : 0.003
       MinHits              : 5
       MinFrac              : 0.5
-      KerasQuality         : 0.8
+      KerasQuality         : 0.5
       DebugLevel           : 0
    }
 }

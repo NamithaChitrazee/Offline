@@ -40,6 +40,9 @@ namespace mu2e {
         fhicl::Atom<bool>             testflag{         Name("TestFlag"),         Comment("Test hit flags") };
         fhicl::Atom<std::string>      kerasWeights{     Name("KerasWeights"),     Comment("Weights for keras model") };
         fhicl::Atom<std::string>      kerasNorm{        Name("KerasNorm"),        Comment("Z-score normalization constants for keras inputs") };
+        fhicl::Atom<float>            absorbDeltaTime{  Name("AbsorbDeltaTime"),  Comment("Max time diff for small cluster absorption into large clusters") };
+        fhicl::Atom<float>            absorbDeltaZ{     Name("AbsorbDeltaZ"),     Comment("Max Z diff for small cluster absorption into large clusters") };
+        fhicl::Atom<float>            absorbDeltaXY{    Name("AbsorbDeltaXY"),    Comment("Max XY diff for small cluster absorption into large clusters") };
         fhicl::Atom<int>              diag{             Name("Diag"),             Comment("Diagnosis level"),0 };
       };
 
@@ -54,14 +57,18 @@ namespace mu2e {
 
 
     private:
-      unsigned findNeighbors    (unsigned ihit, const std::vector<unsigned>& idx, const ComboHitCollection& chcol, std::vector<unsigned>& neighbors);
-      void     calculateCluster (BkgCluster& cluster, const ComboHitCollection& chcol);
+      unsigned findNeighbors       (unsigned ihit, const std::vector<unsigned>& idx, const ComboHitCollection& chcol, std::vector<unsigned>& neighbors);
+      void     calculateCluster    (BkgCluster& cluster, const ComboHitCollection& chcol);
+      void     absorbSmallClusters (BkgClusterCollection& clusters, const ComboHitCollection& chcol);
 
       unsigned                DBSminExpand_;
       float                   deltaTime_;
       float                   deltaZ_;
       float                   deltaXY2_;
       unsigned                minClusterHits_;
+      float                   absorbDeltaTime_;
+      float                   absorbDeltaZ_;
+      float                   absorbDeltaXY2_;
       StrawHitFlag            bkgmask_;
       StrawHitFlag            sigmask_;
       bool                    testflag_;
