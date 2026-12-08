@@ -144,7 +144,38 @@ namespace mu2e
        for (const auto& cluster : clusters) {
          if (cluster.hits().size() < 3) {
            ++nSmall;
-           for (auto idx : cluster.hits()) nStrawHitsSmall += chcol[idx].nStrawHits();
+           unsigned nsh(0);
+           float zmin( std::numeric_limits<float>::max()), zmax(-std::numeric_limits<float>::max());
+           float phiclust = cluster.pos().phi();
+           float phimin( std::numeric_limits<float>::max()), phimax(-std::numeric_limits<float>::max());
+           float sqrSumDX(0.), sqrSumDY(0.), sqrSumDT(0.), sqrSumDPhi(0.);
+           unsigned nchits = cluster.hits().size();
+           for (auto idx : cluster.hits()) {
+             const auto& hit = chcol[idx];
+             nsh += hit.nStrawHits();
+             nStrawHitsSmall += hit.nStrawHits();
+             float hz = hit.pos().Z();
+             if (hz < zmin) zmin = hz;
+             if (hz > zmax) zmax = hz;
+             float dx = hit.pos().x() - cluster.pos().x();
+             float dy = hit.pos().y() - cluster.pos().y();
+             sqrSumDX += dx*dx; sqrSumDY += dy*dy;
+             sqrSumDT += std::pow(hit.correctedTime() - cluster.time(), 2);
+             float dphi = hit.phi() - phiclust;
+             if (dphi >  M_PI) dphi -= 2*M_PI;
+             if (dphi < -M_PI) dphi += 2*M_PI;
+             if (dphi < phimin) phimin = dphi;
+             if (dphi > phimax) phimax = dphi;
+             sqrSumDPhi += dphi*dphi;
+           }
+           std::cout << "[DBSClusterer] small cluster kerasvars"
+                     << " crho="     << cluster.pos().Rho()
+                     << " zdiff="    << (nchits > 1 ? zmax - zmin : 0.f)
+                     << " phidiff="  << (nchits > 1 ? phimax - phimin : 0.f)
+                     << " nsh="      << nsh
+                     << " rmscrho="  << std::sqrt((sqrSumDX + sqrSumDY) / nchits)
+                     << " rmsctime=" << std::sqrt(sqrSumDT / nchits)
+                     << " rmscphi="  << std::sqrt(sqrSumDPhi / nchits) << std::endl;
          }
        }
        std::cout << "[DBSClusterer] small clusters (kerasQ=0.0): nclusters=" << nSmall
