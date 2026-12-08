@@ -24,6 +24,9 @@ namespace mu2e
     testflag_         (config.value().testflag()),
     kerasW_           (config.value().kerasWeights()),
     kerasNorm_        (config.value().kerasNorm()),
+    absorbDeltaTime_  (config.value().absorbDeltaTime()),
+    absorbDeltaZ_     (config.value().absorbDeltaZ()),
+    absorbDeltaXY2_   (config.value().absorbDeltaXY()*config.value().absorbDeltaXY()),
     diag_             (config.value().diag())
   {
   }
@@ -181,6 +184,7 @@ namespace mu2e
        std::cout << "[DBSClusterer] small clusters (kerasQ=0.0): nclusters=" << nSmall
                  << " nStrawHits=" << nStrawHitsSmall << std::endl;
      }
+     absorbSmallClusters(clusters, chcol);
   }
 
   //---------------------------------------------------------------------------------------
@@ -274,7 +278,7 @@ namespace mu2e
     // Code logic to classify cluster with MVA
     // Clusters with less than 3 combo hits have a default keras quality of 0.0
     // and they are not flagged as background clusters
-    if(cluster.hits().size() < 3) {
+    if(cluster.hits().size() < 2) {
       cluster.setKerasQ(0.0);
       return;
     }
@@ -334,6 +338,72 @@ namespace mu2e
                 << " nsh=" << rawvars[3] << " rmscrho=" << rawvars[4]
                 << " rmsctime=" << rawvars[5] << " rmscphi=" << rawvars[6]
                 << " kerasQ=" << kerasout[0] << std::endl;
+  }
+
+
+  //---------------------------------------------------------------------------------------
+  void DBSClusterer::absorbSmallClusters(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
+  {
+    std::vector<size_t> largeIdx, smallIdx;
+    for (size_t i = 0; i < clusters.size(); ++i) {
+      if (clusters[i].hits().size() >= 3) largeIdx.push_back(i);
+      else                                smallIdx.push_back(i);
+    }
+    if (largeIdx.empty() || smallIdx.empty()) return;
+
+    std::vector<bool> absorbed(clusters.size(), false);
+    std::vector<bool> modified(clusters.size(), false);
+
+    for (auto si : smallIdx) {
+      const auto& sc = clusters[si];
+      float bestDist2 = std::numeric_limits<float>::max();
+      size_t bestLi   = largeIdx[0];
+      bool   found    = false;
+
+      for (auto li : largeIdx) {
+        const auto& lc = clusters[li];
+        float dt = std::abs(sc.time() - lc.time());
+        if (dt > absorbDeltaTime_) continue;
+        float dz = std::abs(sc.pos().z() - lc.pos().z());
+        if (dz > absorbDeltaZ_) continue;
+        float dx   = sc.pos().x() - lc.pos().x();
+        float dy   = sc.pos().y() - lc.pos().y();
+        float dxy2 = dx*dx + dy*dy;
+        if (dxy2 > absorbDeltaXY2_) continue;
+        float d2 = (dt/absorbDeltaTime_)*(dt/absorbDeltaTime_)
+                 + (dz/absorbDeltaZ_)*(dz/absorbDeltaZ_)
+                 + dxy2/absorbDeltaXY2_;
+        if (d2 < bestDist2) { bestDist2 = d2; bestLi = li; found = true; }
+      }
+
+      if (found) {
+        for (auto h : sc.hits()) clusters[bestLi].addHit(h);
+        absorbed[si]    = true;
+        modified[bestLi] = true;
+      }
+    }
+
+    // Recalculate properties of large clusters that received new hits
+    for (auto li : largeIdx) {
+      if (!modified[li]) continue;
+      clusters[li].hitposition().clear();
+      calculateCluster(clusters[li], chcol);
+    }
+
+    if (diag_ > 0) {
+      unsigned nAbsorbed = 0;
+      for (auto si : smallIdx) nAbsorbed += absorbed[si] ? 1 : 0;
+      std::cout << "[DBSClusterer] absorbSmallClusters: absorbed " << nAbsorbed
+                << " of " << smallIdx.size() << " small clusters" << std::endl;
+    }
+
+    // Remove absorbed clusters
+    BkgClusterCollection remaining;
+    remaining.reserve(clusters.size());
+    for (size_t i = 0; i < clusters.size(); ++i) {
+      if (!absorbed[i]) remaining.push_back(std::move(clusters[i]));
+    }
+    clusters = std::move(remaining);
   }
 
 }
