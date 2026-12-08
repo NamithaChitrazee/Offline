@@ -19,14 +19,14 @@ namespace mu2e
     deltaZ_           (config.value().hitDeltaZ()),
     deltaXY2_         (config.value().hitDeltaXY()*config.value().hitDeltaXY()),
     minClusterHits_   (config.value().minClusterHits()),
+    absorbDeltaTime_  (config.value().absorbDeltaTime()),
+    absorbDeltaZ_     (config.value().absorbDeltaZ()),
+    absorbDeltaXY2_   (config.value().absorbDeltaXY()*config.value().absorbDeltaXY()),
     bkgmask_          (config.value().bkgmsk()),
     sigmask_          (config.value().sigmsk()),
     testflag_         (config.value().testflag()),
     kerasW_           (config.value().kerasWeights()),
     kerasNorm_        (config.value().kerasNorm()),
-    absorbDeltaTime_  (config.value().absorbDeltaTime()),
-    absorbDeltaZ_     (config.value().absorbDeltaZ()),
-    absorbDeltaXY2_   (config.value().absorbDeltaXY()*config.value().absorbDeltaXY()),
     diag_             (config.value().diag())
   {
   }
