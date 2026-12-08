@@ -17,6 +17,7 @@
 #include "Offline/TrkHitReco/inc/TNTClusterer.hh"
 #include "Offline/TrkHitReco/inc/Chi2Clusterer.hh"
 #include "Offline/TrkHitReco/inc/DBSClusterer.hh"
+#include "Offline/TrkHitReco/inc/DBSStereoClusterer.hh"
 
 #include <string>
 #include <vector>
@@ -47,12 +48,13 @@ namespace mu2e
         fhicl::Atom<std::string>                      outputLevel{          Name("OutputLevel"),          Comment("Level of the output ComboHitCollection") };
         fhicl::OptionalTable<TNTClusterer::Config>    TNTClustering{        Name("TNTClustering"),        Comment("TNT Clusterer config") };
         fhicl::OptionalTable<Chi2Clusterer::Config>   Chi2Clustering{       Name("Chi2Clustering"),       Comment("Chi2 Clusterer config") };
-        fhicl::OptionalTable<DBSClusterer::Config>    DBSClustering{        Name("DBSClustering"),        Comment("DBS Clusterer config") };
+        fhicl::OptionalTable<DBSClusterer::Config>       DBSClustering{      Name("DBSClustering"),       Comment("DBS Clusterer config") };
+        fhicl::OptionalTable<DBSStereoClusterer::Config> DBSStereoClustering{Name("DBSStereoClustering"), Comment("DBS Stereo Clusterer config") };
         fhicl::Atom<float>                            kerasQuality{         Name("KerasQuality"),         Comment("Keras quality cut") };
         fhicl::Atom<int>                              debugLevel{           Name("DebugLevel"),           Comment("Debug"),0 };
       };
 
-      enum clusterer {TNT=1, Chi2=2, DBS=3};
+      enum clusterer {TNT=1, Chi2=2, DBS=3, DBSSTEREO=4};
       explicit FlagBkgHits(const art::EDProducer::Table<Config>& config);
       void beginJob() override;
       void produce(art::Event& event) override;
@@ -131,6 +133,15 @@ namespace mu2e
                                         << "physics.producers.FlagBkgHits.DBSClustering : {@table::DBSClusterer}" << std::endl;
           }
           clusterer_ = std::make_unique<DBSClusterer>(config().DBSClustering());
+          break;
+
+        case DBSSTEREO:
+          if (!config().DBSStereoClustering())
+          {
+            throw cet::exception("RECO") << "FlagBkgHits: DBSStereoClusterer is not configured. Configure by adding\n"
+                                         << "physics.producers.flagPH.DBSStereoClustering : {@table::TrkHitReco.DBSStereoClusterer}" << std::endl;
+          }
+          clusterer_ = std::make_unique<DBSStereoClusterer>(config().DBSStereoClustering());
           break;
 
         default:
