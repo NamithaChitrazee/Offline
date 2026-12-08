@@ -24,6 +24,20 @@ TrkHitReco :{
       Diag            : 0
    }
 
+   DBSStereoClusterer : {
+      DBSminExpand    : 1
+      DeltaTime       : 15
+      DeltaZ          : 150
+      DeltaXY         : 60
+      MinClusterHits  : 1
+      TestFlag        : false
+      BackgroundMask  : []
+      SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
+      KerasWeights    : "Offline/TrkHitReco/data/TrainBkgDiag.dat"
+      KerasNorm       : "Offline/TrkHitReco/data/TrainBkgDiagNorm.dat"
+      Diag            : 0
+   }
+
    TNTClusterer : {
       HitDistance      : 5
       SeedDistance     : 20
@@ -162,6 +176,7 @@ TrkHitReco : {
       TNTClustering        : {@table::TrkHitReco.TNTClusterer}
       Chi2Clustering       : {@table::TrkHitReco.Chi2Clusterer}
       DBSClustering        : {@table::TrkHitReco.DBSClusterer}
+      DBSStereoClustering  : {@table::TrkHitReco.DBSStereoClusterer}
       ClusterPositionError : 10
       FilterHits           : false
       BackgroundMask       : ["Background"]
