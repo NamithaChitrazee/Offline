@@ -139,6 +139,17 @@ namespace mu2e
      }
      // Calculate the cluster properties
      for (auto& cluster : clusters) calculateCluster(cluster, chcol);
+     if (diag_ > 0) {
+       unsigned nSmall(0), nStrawHitsSmall(0);
+       for (const auto& cluster : clusters) {
+         if (cluster.hits().size() < 3) {
+           ++nSmall;
+           for (auto idx : cluster.hits()) nStrawHitsSmall += chcol[idx].nStrawHits();
+         }
+       }
+       std::cout << "[DBSClusterer] small clusters (kerasQ=0.0): nclusters=" << nSmall
+                 << " nStrawHits=" << nStrawHitsSmall << std::endl;
+     }
   }
 
   //---------------------------------------------------------------------------------------
