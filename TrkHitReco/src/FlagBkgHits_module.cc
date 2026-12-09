@@ -18,6 +18,7 @@
 #include "Offline/TrkHitReco/inc/Chi2Clusterer.hh"
 #include "Offline/TrkHitReco/inc/DBSClusterer.hh"
 #include "Offline/TrkHitReco/inc/DBSStereoClusterer.hh"
+#include "Offline/TrkHitReco/inc/DBSPhysClusterer.hh"
 
 #include <string>
 #include <vector>
@@ -50,11 +51,12 @@ namespace mu2e
         fhicl::OptionalTable<Chi2Clusterer::Config>   Chi2Clustering{       Name("Chi2Clustering"),       Comment("Chi2 Clusterer config") };
         fhicl::OptionalTable<DBSClusterer::Config>       DBSClustering{      Name("DBSClustering"),       Comment("DBS Clusterer config") };
         fhicl::OptionalTable<DBSStereoClusterer::Config> DBSStereoClustering{Name("DBSStereoClustering"), Comment("DBS Stereo Clusterer config") };
+        fhicl::OptionalTable<DBSPhysClusterer::Config>   DBSPhysClustering{  Name("DBSPhysClustering"),   Comment("DBS Physics-cut Clusterer config") };
         fhicl::Atom<float>                            kerasQuality{         Name("KerasQuality"),         Comment("Keras quality cut") };
         fhicl::Atom<int>                              debugLevel{           Name("DebugLevel"),           Comment("Debug"),0 };
       };
 
-      enum clusterer {TNT=1, Chi2=2, DBS=3, DBSSTEREO=4};
+      enum clusterer {TNT=1, Chi2=2, DBS=3, DBSSTEREO=4, DBSPHYS=5};
       explicit FlagBkgHits(const art::EDProducer::Table<Config>& config);
       void beginJob() override;
       void produce(art::Event& event) override;
@@ -142,6 +144,15 @@ namespace mu2e
                                          << "physics.producers.flagPH.DBSStereoClustering : {@table::TrkHitReco.DBSStereoClusterer}" << std::endl;
           }
           clusterer_ = std::make_unique<DBSStereoClusterer>(config().DBSStereoClustering());
+          break;
+
+        case DBSPHYS:
+          if (!config().DBSPhysClustering())
+          {
+            throw cet::exception("RECO") << "FlagBkgHits: DBSPhysClusterer is not configured. Configure by adding\n"
+                                         << "physics.producers.FlagBkgHits.DBSPhysClustering : {@table::TrkHitReco.DBSPhysClusterer}" << std::endl;
+          }
+          clusterer_ = std::make_unique<DBSPhysClusterer>(config().DBSPhysClustering());
           break;
 
         default:
