@@ -66,9 +66,7 @@ TrkHitReco :{
       DeltaZ          : 380
       DeltaXY         : 80
       MinClusterHits  : 1
-      MaxZdiff        : 80
-      MaxPhiDiff      : 0.5
-      MaxRMSTime      : 15.0
+      MaxRMSPhi       : 0.17
       MinNsh          : 2
       TestFlag        : false
       BackgroundMask  : []

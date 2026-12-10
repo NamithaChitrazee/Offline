@@ -30,9 +30,7 @@ namespace mu2e {
         fhicl::Atom<float>            hitDeltaZ{        Name("DeltaZ"),           Comment("Max Z difference between hits [mm]") };
         fhicl::Atom<float>            hitDeltaXY{       Name("DeltaXY"),          Comment("Max XY distance between hits [mm]") };
         fhicl::Atom<unsigned>         minClusterHits{   Name("MinClusterHits"),   Comment("Min combo hits to keep a cluster") };
-        fhicl::Atom<float>            maxZdiff{         Name("MaxZdiff"),         Comment("Max z-extent to classify cluster as background [mm]") };
-        fhicl::Atom<float>            maxPhiDiff{       Name("MaxPhiDiff"),       Comment("Max phi-span to classify cluster as background [rad]") };
-        fhicl::Atom<float>            maxRMSTime{       Name("MaxRMSTime"),       Comment("Max RMS time to classify cluster as background [ns]") };
+        fhicl::Atom<float>            maxRMSPhi{        Name("MaxRMSPhi"),        Comment("Max RMS phi to classify cluster as background [rad]") };
         fhicl::Atom<unsigned>         minNsh{           Name("MinNsh"),           Comment("Min straw hits for background classification") };
         fhicl::Sequence<std::string>  bkgmsk{           Name("BackgroundMask"),   Comment("Bkg hit selection mask") };
         fhicl::Sequence<std::string>  sigmsk{           Name("SignalMask"),       Comment("Signal hit selection mask") };
@@ -58,9 +56,7 @@ namespace mu2e {
       float         deltaZ_;
       float         deltaXY2_;
       unsigned      minClusterHits_;
-      float         maxZdiff_;
-      float         maxPhiDiff_;
-      float         maxRMSTime_;
+      float         maxRMSPhi_;
       unsigned      minNsh_;
       StrawHitFlag  bkgmask_;
       StrawHitFlag  sigmask_;

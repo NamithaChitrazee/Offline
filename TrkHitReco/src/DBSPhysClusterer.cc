@@ -14,9 +14,7 @@ namespace mu2e
     deltaZ_         (config.value().hitDeltaZ()),
     deltaXY2_       (config.value().hitDeltaXY() * config.value().hitDeltaXY()),
     minClusterHits_ (config.value().minClusterHits()),
-    maxZdiff_       (config.value().maxZdiff()),
-    maxPhiDiff_     (config.value().maxPhiDiff()),
-    maxRMSTime_     (config.value().maxRMSTime()),
+    maxRMSPhi_      (config.value().maxRMSPhi()),
     minNsh_         (config.value().minNsh()),
     bkgmask_        (config.value().bkgmsk()),
     sigmask_        (config.value().sigmsk()),
@@ -192,13 +190,11 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Classify a cluster as background using physics cuts on cluster geometry
-  // and timing.  Sets kerasQ = 1.0 for background, 0.0 otherwise, so the
-  // existing FlagBkgHits threshold (kerasQuality > 0.5) works unchanged.
+  // Classify a cluster as background using RMS phi.
+  // Sets kerasQ = 1.0 for background, 0.0 otherwise.
   //
-  // Background (delta-electron / Compton) clusters are compact in z and phi
-  // and time-coherent.  Thresholds derived from makeSTH cluster-property
-  // distributions (FBH_DBSCAN slide 8).
+  // Background (delta-electron / Compton) clusters have small RMS phi.
+  // Threshold: RMSPhi < 0.17 rad
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
     if (cluster.hits().size() < 2) {
@@ -206,40 +202,26 @@ namespace mu2e
       return;
     }
 
-    unsigned nsh    = 0;
-    float zmin      =  std::numeric_limits<float>::max();
-    float zmax      = -std::numeric_limits<float>::max();
-    float phiclust  = cluster.pos().phi();
-    float phimin    =  std::numeric_limits<float>::max();
-    float phimax    = -std::numeric_limits<float>::max();
+    double sqrSumDeltaPhi = 0.0;
+    float phiclust = cluster.pos().phi();
+    unsigned nchits = cluster.hits().size();
 
     for (const auto& chit : cluster.hits()) {
       const auto& hit = chcol[chit];
-      nsh += hit.nStrawHits();
-
-      float hz = hit.pos().Z();
-      if (hz < zmin) zmin = hz;
-      if (hz > zmax) zmax = hz;
-
-      float dphi = hit.phi() - phiclust;
-      if (dphi >  M_PI) dphi -= 2 * M_PI;
-      if (dphi < -M_PI) dphi += 2 * M_PI;
-      if (dphi < phimin) phimin = dphi;
-      if (dphi > phimax) phimax = dphi;
+      float phihit = hit.phi();
+      float dphi_rel = phihit - phiclust;
+      if (dphi_rel >  M_PI) dphi_rel -= 2 * M_PI;
+      if (dphi_rel < -M_PI) dphi_rel += 2 * M_PI;
+      sqrSumDeltaPhi += dphi_rel * dphi_rel;
     }
 
-    float zdiff    = zmax - zmin;
-    float phidiff  = phimax - phimin;
-
-    bool isBkg = (nsh >= minNsh_)
-              && (zdiff    > maxZdiff_)
-              && (phidiff  < maxPhiDiff_);
+    float rmsPhi = std::sqrt(sqrSumDeltaPhi / nchits);
+    bool isBkg = rmsPhi < maxRMSPhi_;
 
     cluster.setKerasQ(isBkg ? 1.0f : 0.0f);
 
     if (diag_ > 0)
-      std::cout << "[DBSPhysClusterer] nsh=" << nsh
-                << " zdiff=" << zdiff << " phidiff=" << phidiff
+      std::cout << "[DBSPhysClusterer] rmsPhi=" << rmsPhi
                 << " isBkg=" << isBkg << std::endl;
   }
 
