@@ -206,14 +206,12 @@ namespace mu2e
       return;
     }
 
-    unsigned nchits = cluster.hits().size();
     unsigned nsh    = 0;
     float zmin      =  std::numeric_limits<float>::max();
     float zmax      = -std::numeric_limits<float>::max();
     float phiclust  = cluster.pos().phi();
     float phimin    =  std::numeric_limits<float>::max();
     float phimax    = -std::numeric_limits<float>::max();
-    double sqrSumDT = 0.0;
 
     for (const auto& chit : cluster.hits()) {
       const auto& hit = chcol[chit];
@@ -228,26 +226,20 @@ namespace mu2e
       if (dphi < -M_PI) dphi += 2 * M_PI;
       if (dphi < phimin) phimin = dphi;
       if (dphi > phimax) phimax = dphi;
-
-      float dt = hit.correctedTime() - cluster.time();
-      sqrSumDT += dt * dt;
     }
 
     float zdiff    = zmax - zmin;
     float phidiff  = phimax - phimin;
-    float rmsctime = std::sqrt(sqrSumDT / nchits);
 
     bool isBkg = (nsh >= minNsh_)
-              && (zdiff    < maxZdiff_)
-              && (phidiff  < maxPhiDiff_)
-              && (rmsctime < maxRMSTime_);
+              && (zdiff    > maxZdiff_)
+              && (phidiff  < maxPhiDiff_);
 
     cluster.setKerasQ(isBkg ? 1.0f : 0.0f);
 
     if (diag_ > 0)
       std::cout << "[DBSPhysClusterer] nsh=" << nsh
                 << " zdiff=" << zdiff << " phidiff=" << phidiff
-                << " rmsctime=" << rmsctime
                 << " isBkg=" << isBkg << std::endl;
   }
 

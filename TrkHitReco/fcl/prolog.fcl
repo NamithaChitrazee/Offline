@@ -63,10 +63,10 @@ TrkHitReco :{
    DBSPhysClusterer : {
       DBSminExpand    : 1
       DeltaTime       : 15
-      DeltaZ          : 150
-      DeltaXY         : 60
+      DeltaZ          : 380
+      DeltaXY         : 80
       MinClusterHits  : 1
-      MaxZdiff        : 200
+      MaxZdiff        : 80
       MaxPhiDiff      : 0.5
       MaxRMSTime      : 15.0
       MinNsh          : 2
@@ -187,8 +187,8 @@ TrkHitReco : {
    # Background hit flagging
    FlagBkgHits : {
       module_type          : FlagBkgHits
-      ComboHitCollection   : "makePH"
-      ClusterAlgorithm     : 3
+      ComboHitCollection   : "makeSTH"
+      ClusterAlgorithm     : 5
       TNTClustering        : {@table::TrkHitReco.TNTClusterer}
       Chi2Clustering       : {@table::TrkHitReco.Chi2Clusterer}
       DBSClustering        : {@table::TrkHitReco.DBSClusterer}
