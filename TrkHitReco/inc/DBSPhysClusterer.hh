@@ -62,6 +62,8 @@ namespace mu2e {
       StrawHitFlag  sigmask_;
       bool          testflag_;
       int           diag_;
+      mutable unsigned nSmallClusters_ = 0;
+      mutable unsigned nSmallClusterHits_ = 0;
   };
 }
 
