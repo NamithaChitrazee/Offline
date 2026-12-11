@@ -30,7 +30,7 @@ namespace mu2e {
         fhicl::Atom<float>            hitDeltaZ{        Name("DeltaZ"),           Comment("Max Z difference between hits [mm]") };
         fhicl::Atom<float>            hitDeltaXY{       Name("DeltaXY"),          Comment("Max XY distance between hits [mm]") };
         fhicl::Atom<unsigned>         minClusterHits{   Name("MinClusterHits"),   Comment("Min combo hits to keep a cluster") };
-        fhicl::Atom<float>            maxRMSPhi{        Name("MaxRMSPhi"),        Comment("Max RMS phi to classify cluster as background [rad]") };
+        fhicl::Atom<float>            deltaZ2Threshold{ Name("DeltaZ2Threshold"), Comment("DeltaZ2 threshold for background classification [mm]") };
         fhicl::Atom<unsigned>         minNsh{           Name("MinNsh"),           Comment("Min straw hits for background classification") };
         fhicl::Sequence<std::string>  bkgmsk{           Name("BackgroundMask"),   Comment("Bkg hit selection mask") };
         fhicl::Sequence<std::string>  sigmsk{           Name("SignalMask"),       Comment("Signal hit selection mask") };
@@ -56,7 +56,7 @@ namespace mu2e {
       float         deltaZ_;
       float         deltaXY2_;
       unsigned      minClusterHits_;
-      float         maxRMSPhi_;
+      float         deltaZ2Threshold_;
       unsigned      minNsh_;
       StrawHitFlag  bkgmask_;
       StrawHitFlag  sigmask_;

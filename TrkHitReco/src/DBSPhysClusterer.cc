@@ -14,7 +14,7 @@ namespace mu2e
     deltaZ_         (config.value().hitDeltaZ()),
     deltaXY2_       (config.value().hitDeltaXY() * config.value().hitDeltaXY()),
     minClusterHits_ (config.value().minClusterHits()),
-    maxRMSPhi_      (config.value().maxRMSPhi()),
+    deltaZ2Threshold_(config.value().deltaZ2Threshold()),
     minNsh_         (config.value().minNsh()),
     bkgmask_        (config.value().bkgmsk()),
     sigmask_        (config.value().sigmsk()),
@@ -207,7 +207,7 @@ namespace mu2e
   // Sets kerasQ = 1.0 for background, 0.0 otherwise.
   //
   // Background (delta-electron / Compton) clusters have small extent in z.
-  // Threshold: deltaZ2 > 100 mm indicates background cluster
+  // Threshold: deltaZ2 > DeltaZ2Threshold indicates background cluster
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
     if (cluster.hits().size() < 2) {
@@ -224,12 +224,13 @@ namespace mu2e
 
     std::sort(z_hits.begin(), z_hits.end());
     float deltaZ2 = std::abs(z_hits.back() - z_hits.front());
-    bool isBkg = deltaZ2 > 100.0f;
+    bool isBkg = deltaZ2 > deltaZ2Threshold_;
 
     cluster.setKerasQ(isBkg ? 1.0f : 0.0f);
 
     if (diag_ > 0)
       std::cout << "[DBSPhysClusterer] deltaZ2=" << deltaZ2
+                << " threshold=" << deltaZ2Threshold_
                 << " isBkg=" << isBkg << std::endl;
   }
 
