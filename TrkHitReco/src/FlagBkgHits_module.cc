@@ -255,7 +255,11 @@ namespace mu2e
         chfcol[chit].merge(flag);
         if(savebkg_){
           float dist = clusterer_->distance(cluster, chcol[chit]);
-          bkghitcol[chit] = BkgClusterHit(dist, chcol[chit].flag());
+          StrawHitFlag hitFlag = chcol[chit].flag();
+          if (cluster.getKerasQ() > kerasQ_) {
+            hitFlag.merge(StrawHitFlag(StrawHitFlag::bkg));
+          }
+          bkghitcol[chit] = BkgClusterHit(dist, hitFlag);
         }
       }
     }
