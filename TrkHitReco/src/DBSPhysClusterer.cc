@@ -203,11 +203,11 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Classify a cluster as background using RMS phi.
+  // Classify a cluster as background using delta_z2.
   // Sets kerasQ = 1.0 for background, 0.0 otherwise.
   //
-  // Background (delta-electron / Compton) clusters have small RMS phi.
-  // Threshold: RMSPhi < 0.17 rad
+  // Background (delta-electron / Compton) clusters have small extent in z.
+  // Threshold: deltaZ2 > 100 mm indicates background cluster
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
     if (cluster.hits().size() < 2) {
@@ -215,26 +215,21 @@ namespace mu2e
       return;
     }
 
-    double sqrSumDeltaPhi = 0.0;
-    float phiclust = cluster.pos().phi();
-    unsigned nchits = cluster.hits().size();
-
+    std::vector<float> z_hits;
+    z_hits.reserve(cluster.hits().size());
     for (const auto& chit : cluster.hits()) {
       const auto& hit = chcol[chit];
-      float phihit = hit.phi();
-      float dphi_rel = phihit - phiclust;
-      if (dphi_rel >  M_PI) dphi_rel -= 2 * M_PI;
-      if (dphi_rel < -M_PI) dphi_rel += 2 * M_PI;
-      sqrSumDeltaPhi += dphi_rel * dphi_rel;
+      z_hits.push_back(hit.pos().z());
     }
 
-    float rmsPhi = std::sqrt(sqrSumDeltaPhi / nchits);
-    bool isBkg = rmsPhi < maxRMSPhi_;
+    std::sort(z_hits.begin(), z_hits.end());
+    float deltaZ2 = std::abs(z_hits.back() - z_hits.front());
+    bool isBkg = deltaZ2 > 100.0f;
 
     cluster.setKerasQ(isBkg ? 1.0f : 0.0f);
 
     if (diag_ > 0)
-      std::cout << "[DBSPhysClusterer] rmsPhi=" << rmsPhi
+      std::cout << "[DBSPhysClusterer] deltaZ2=" << deltaZ2
                 << " isBkg=" << isBkg << std::endl;
   }
 
