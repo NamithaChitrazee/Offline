@@ -211,6 +211,20 @@ namespace mu2e
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
     if (cluster.hits().size() < 2) {
+      ++nSmallClusters_;
+      for (const auto& chit : cluster.hits()) {
+        nSmallClusterHits_ += chcol[chit].nStrawHits();
+      }
+      if (diag_ > 0)
+        std::cout << "[DBSPhysClusterer] Small cluster (size < 2) with "
+                  << cluster.hits().size() << " combo hits, "
+                  << "total straw hits = ";
+      unsigned hitSum = 0;
+      for (const auto& chit : cluster.hits()) {
+        hitSum += chcol[chit].nStrawHits();
+      }
+      if (diag_ > 0)
+        std::cout << hitSum << std::endl;
       cluster.setKerasQ(0.0);
       return;
     }
