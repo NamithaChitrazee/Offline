@@ -55,17 +55,20 @@ namespace mu2e
     neighbors.reserve(256);
     clusters.reserve(std::max(16UL, idx.size() / 10));
 
+    unsigned nDroppedClusters = 0, nDroppedHits = 0, nNoiseHits = 0;
+
     for (size_t i = 0; i < idx.size(); ++i) {
       if (hitToCluster[i] != unprocessedID) continue;
 
       unsigned nNeighbors = findNeighbors(i, idx, chcol, neighbors);
       if (nNeighbors < DBSminExpand_) {
         hitToCluster[i] = noiseID;
+        ++nNoiseHits;
         continue;
       }
 
       hitToCluster[i] = currentClusterID;
-      BkgCluster thisCluster;
+      BkgCluster thisCluster(XYZVectorF(0,0,0), 0.0f, BkgCluster::spatial);
       thisCluster.addHit(idx[i]);
 
       inspect.clear();
@@ -96,8 +99,18 @@ namespace mu2e
       if (thisCluster.hits().size() >= minClusterHits_) {
         clusters.push_back(std::move(thisCluster));
         ++currentClusterID;
+      } else {
+        ++nDroppedClusters;
+        nDroppedHits += thisCluster.hits().size();
       }
     }
+
+    if (diag_ > 0)
+      std::cout << "[DBSPhysClusterer] event summary: kept=" << clusters.size()
+                << " droppedClusters=" << nDroppedClusters
+                << " droppedHits=" << nDroppedHits
+                << " noiseHits=" << nNoiseHits
+                << " totalInput=" << idx.size() << std::endl;
 
     for (auto& cluster : clusters) calculateCluster(cluster, chcol);
   }
