@@ -234,7 +234,7 @@ namespace mu2e
                   << "total straw hits = " << hitSum << std::endl;
 
       // Classify single-hit cluster as background if it has many straw hits
-      if (hitSum > minNSHSingleCluster_) {
+      if (hitSum > static_cast<unsigned>(minNSHSingleCluster_)) {
         cluster.setKerasQ(1.0f);
         if (diag_ > 0)
           std::cout << "[DBSPhysClusterer] Single-hit cluster classified as background: nStrawHits="
