@@ -21,7 +21,6 @@ namespace mu2e
     testflag_       (config.value().testflag()),
     cleanClusters_  (config.value().cleanClusters()),
     cleanDistance_  (config.value().cleanDistance()),
-    minNSHSingleCluster_(config.value().minNSHSingleCluster()),
     diag_           (config.value().diag())
   {
   }
@@ -222,26 +221,20 @@ namespace mu2e
   {
     if (cluster.hits().size() < 2) {
       ++nSmallClusters_;
-      unsigned hitSum = 0;
       for (const auto& chit : cluster.hits()) {
-        unsigned nsh = chcol[chit].nStrawHits();
-        nSmallClusterHits_ += nsh;
-        hitSum += nsh;
+        nSmallClusterHits_ += chcol[chit].nStrawHits();
       }
       if (diag_ > 0)
         std::cout << "[DBSPhysClusterer] Small cluster (size < 2) with "
                   << cluster.hits().size() << " combo hits, "
-                  << "total straw hits = " << hitSum << std::endl;
-
-      // Classify single-hit cluster as background if it has many straw hits
-      if (hitSum > static_cast<unsigned>(minNSHSingleCluster_)) {
-        cluster.setKerasQ(1.0f);
-        if (diag_ > 0)
-          std::cout << "[DBSPhysClusterer] Single-hit cluster classified as background: nStrawHits="
-                    << hitSum << " > " << minNSHSingleCluster_ << std::endl;
-      } else {
-        cluster.setKerasQ(0.0);
+                  << "total straw hits = ";
+      unsigned hitSum = 0;
+      for (const auto& chit : cluster.hits()) {
+        hitSum += chcol[chit].nStrawHits();
       }
+      if (diag_ > 0)
+        std::cout << hitSum << std::endl;
+      cluster.setKerasQ(0.0);
       return;
     }
 

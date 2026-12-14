@@ -73,7 +73,6 @@ TrkHitReco :{
       SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
       CleanClusters   : false
       CleanDistance   : 100.0
-      MinNSHSingleCluster : 3
       Diag            : 0
    }
 
