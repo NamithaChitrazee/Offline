@@ -71,6 +71,8 @@ TrkHitReco :{
       TestFlag        : false
       BackgroundMask  : []
       SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
+      CleanClusters   : false
+      CleanDistance   : 100.0
       Diag            : 0
    }
 

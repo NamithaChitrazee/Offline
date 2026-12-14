@@ -19,6 +19,8 @@ namespace mu2e
     bkgmask_        (config.value().bkgmsk()),
     sigmask_        (config.value().sigmsk()),
     testflag_       (config.value().testflag()),
+    cleanClusters_  (config.value().cleanClusters()),
+    cleanDistance_  (config.value().cleanDistance()),
     diag_           (config.value().diag())
   {
   }
@@ -112,7 +114,14 @@ namespace mu2e
                 << " noiseHits=" << nNoiseHits
                 << " totalInput=" << idx.size() << std::endl;
 
-    for (auto& cluster : clusters) calculateCluster(cluster, chcol);
+    for (auto& cluster : clusters) {
+      calculateCluster(cluster, chcol);
+      classifyCluster(cluster, chcol);
+    }
+
+    if (cleanClusters_) {
+      cleanClusters(clusters, chcol);
+    }
   }
 
 
@@ -246,6 +255,82 @@ namespace mu2e
       std::cout << "[DBSPhysClusterer] deltaZ2=" << deltaZ2
                 << " threshold=" << deltaZ2Threshold_
                 << " isBkg=" << isBkg << std::endl;
+  }
+
+
+  //----------------------------------------------------------------------------------------------------------
+  // Merge single-hit clusters with nearby multi-hit clusters.
+  // For each single-hit cluster, find the closest multi-hit cluster within cleanDistance_.
+  // If found, move the hit from the single-hit cluster to the multi-hit cluster,
+  // then remove the now-empty single-hit cluster.
+  void DBSPhysClusterer::cleanClusters(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
+  {
+    std::vector<size_t> singleHitIndices;
+    singleHitIndices.reserve(clusters.size());
+
+    // Find all single-hit clusters
+    for (size_t i = 0; i < clusters.size(); ++i) {
+      if (clusters[i].hits().size() == 1) {
+        singleHitIndices.push_back(i);
+      }
+    }
+
+    unsigned nMerged = 0;
+
+    // Process each single-hit cluster
+    for (size_t si : singleHitIndices) {
+      BkgCluster& singleCluster = clusters[si];
+      unsigned hitIdx = singleCluster.hits().at(0);
+      const auto& hit = chcol[hitIdx];
+      float hitX = hit.pos().x();
+      float hitY = hit.pos().y();
+      float hitZ = hit.pos().z();
+
+      // Find the closest multi-hit cluster
+      float minDist = cleanDistance_;
+      size_t closestMultiIdx = std::numeric_limits<size_t>::max();
+
+      for (size_t mi = 0; mi < clusters.size(); ++mi) {
+        if (mi == si) continue; // Skip the single-hit cluster itself
+        if (clusters[mi].hits().size() <= 1) continue; // Only consider multi-hit clusters
+
+        const auto& multiCluster = clusters[mi];
+        float dx = hit.pos().x() - multiCluster.pos().x();
+        float dy = hit.pos().y() - multiCluster.pos().y();
+        float dz = hit.pos().z() - multiCluster.pos().z();
+        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (dist < minDist) {
+          minDist = dist;
+          closestMultiIdx = mi;
+        }
+      }
+
+      // If a close multi-hit cluster was found, merge the hit into it
+      if (closestMultiIdx != std::numeric_limits<size_t>::max()) {
+        clusters[closestMultiIdx].addHit(hitIdx);
+        ++nMerged;
+
+        if (diag_ > 0)
+          std::cout << "[DBSPhysClusterer::cleanClusters] Merged single-hit cluster (hit " << hitIdx
+                    << ") into multi-hit cluster at distance " << minDist << " mm" << std::endl;
+      }
+    }
+
+    // Remove empty single-hit clusters by erasing them from the collection
+    clusters.erase(
+      std::remove_if(clusters.begin(), clusters.end(),
+        [](const BkgCluster& cluster) { return cluster.hits().empty(); }),
+      clusters.end()
+    );
+
+    // Recalculate cluster properties after merging
+    for (auto& cluster : clusters) {
+      calculateCluster(cluster, chcol);
+    }
+
+    if (diag_ > 0)
+      std::cout << "[DBSPhysClusterer::cleanClusters] Merged " << nMerged << " single-hit clusters" << std::endl;
   }
 
 }

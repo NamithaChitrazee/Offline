@@ -35,6 +35,8 @@ namespace mu2e {
         fhicl::Sequence<std::string>  bkgmsk{           Name("BackgroundMask"),   Comment("Bkg hit selection mask") };
         fhicl::Sequence<std::string>  sigmsk{           Name("SignalMask"),       Comment("Signal hit selection mask") };
         fhicl::Atom<bool>             testflag{         Name("TestFlag"),         Comment("Test hit flags") };
+        fhicl::Atom<bool>             cleanClusters{    Name("CleanClusters"),    Comment("Merge single-hit clusters with nearby multi-hit clusters"), false };
+        fhicl::Atom<float>            cleanDistance{    Name("CleanDistance"),    Comment("Max distance for merging single-hit clusters [mm]"), 100.0f };
         fhicl::Atom<int>              diag{             Name("Diag"),             Comment("Diagnosis level"), 0 };
       };
 
@@ -50,6 +52,7 @@ namespace mu2e {
       unsigned findNeighbors    (unsigned ihit, const std::vector<unsigned>& idx,
                                  const ComboHitCollection& chcol, std::vector<unsigned>& neighbors);
       void     calculateCluster (BkgCluster& cluster, const ComboHitCollection& chcol);
+      void     cleanClusters    (BkgClusterCollection& clusters, const ComboHitCollection& chcol);
 
       unsigned      DBSminExpand_;
       float         deltaTime_;
@@ -61,6 +64,8 @@ namespace mu2e {
       StrawHitFlag  bkgmask_;
       StrawHitFlag  sigmask_;
       bool          testflag_;
+      bool          cleanClusters_;
+      float         cleanDistance_;
       int           diag_;
       mutable unsigned nSmallClusters_ = 0;
       mutable unsigned nSmallClusterHits_ = 0;
