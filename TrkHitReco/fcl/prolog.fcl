@@ -62,9 +62,9 @@ TrkHitReco :{
 
    DBSPhysClusterer : {
       DBSminExpand    : 1
-      DeltaTime       : 15
-      DeltaZ          : 400
-      DeltaXY         : 25
+      DeltaTime       : 20
+      DeltaZ          : 800
+      DeltaXY         : 30
       MinClusterHits  : 1
       DeltaZ2Threshold: 100.0
       MinNsh          : 2

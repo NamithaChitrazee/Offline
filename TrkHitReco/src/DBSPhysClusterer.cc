@@ -234,6 +234,15 @@ namespace mu2e
       }
       if (diag_ > 0)
         std::cout << hitSum << std::endl;
+      if (diag_ > 0) {
+        for (const auto& chit : cluster.hits()) {
+          const auto& hit = chcol[chit];
+          std::cout << "[DBSPhysClusterer::classifyCluster] Small cluster hit: "
+                    << "qual=" << hit.qual()
+                    << " nStrawHits=" << hit.nStrawHits()
+                    << " wVar=" << hit.wVar() << std::endl;
+        }
+      }
       cluster.setKerasQ(0.0);
       return;
     }
