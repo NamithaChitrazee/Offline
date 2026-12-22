@@ -75,6 +75,9 @@ TrkHitReco :{
       CleanDistance   : 100.0
       MinNSHSingle    : 10
       MinQual         : 0.01
+      CleanClusters2  : false
+      MergeDeltaTime  : 10.0
+      MergePhiAngle   : 10.0
       Diag            : 0
    }
 
