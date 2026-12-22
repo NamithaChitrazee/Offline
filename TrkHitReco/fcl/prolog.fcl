@@ -85,6 +85,9 @@ TrkHitReco :{
       SignalMask         : ["TimeSelection", "EnergySelection", "RadiusSelection"]
       CleanupDeltaTime   : 5.0
       CleanupDeltaPhi    : 5.0
+      KerasWeights       : "Offline/TrkHitReco/data/TrainBkgDiagMLP.dat"
+      KerasNorm          : "Offline/TrkHitReco/data/TrainBkgDiagMLPNorm.dat"
+      UseMLQuality       : true
       Diag               : 0
    }
 

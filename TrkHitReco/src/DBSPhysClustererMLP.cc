@@ -1,7 +1,9 @@
 #include "Offline/TrkHitReco/inc/DBSPhysClustererMLP.hh"
+#include "Offline/ConfigTools/inc/ConfigFileLookupPolicy.hh"
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
 #include <vector>
 
@@ -16,6 +18,9 @@ namespace mu2e
     minClusterHits_    (config.value().minClusterHits()),
     cleanupDeltaTime_  (config.value().cleanupDeltaTime()),
     cleanupDeltaPhi_   (config.value().cleanupDeltaPhi() * M_PI / 180.0f),
+    kerasW_            (config.value().kerasWeights()),
+    kerasNorm_         (config.value().kerasNorm()),
+    useMLQuality_      (config.value().useMLQuality()),
     bkgmask_           (config.value().bkgmsk()),
     sigmask_           (config.value().sigmsk()),
     testflag_          (config.value().testflag()),
@@ -24,7 +29,44 @@ namespace mu2e
   }
 
 
-  void DBSPhysClustererMLP::init() {}
+  void DBSPhysClustererMLP::init() {
+    if (!useMLQuality_) return;
+
+    ConfigFileLookupPolicy configFile;
+
+    // Load SOFIE keras model
+    auto kerasWgtsFile = configFile(kerasW_);
+    sofiePtr_ = std::make_shared<TMVA_SOFIE_TrainBkgDiagMLP::Session>(kerasWgtsFile);
+
+    // Load z-score normalization constants
+    // Expected format (one line per feature): <name> <mean> <std>
+    // Order must match kerasvars: qual, uVar, vVar, wireRes, hcostRes, nStrawHits
+    static const std::array<std::string, 6> kFeatureNames = {
+      "qual", "uVar", "vVar", "wireRes", "hcostRes", "nStrawHits"
+    };
+    std::map<std::string, size_t> nameToIdx;
+    for (size_t i = 0; i < kFeatureNames.size(); ++i) nameToIdx[kFeatureNames[i]] = i;
+
+    auto normFile = configFile(kerasNorm_);
+    std::ifstream fin(normFile);
+    if (!fin.is_open())
+      throw std::runtime_error("DBSPhysClustererMLP: cannot open normalization file: " + normFile);
+
+    std::string name;
+    float mean, std_val;
+    while (fin >> name >> mean >> std_val) {
+      auto it = nameToIdx.find(name);
+      if (it != nameToIdx.end()) {
+        normMean_[it->second] = mean;
+        normStd_[it->second] = (std_val > 0.f ? std_val : 1.f);
+      }
+    }
+
+    if (diag_ > 0) {
+      std::cout << "[DBSPhysClustererMLP::init] Loaded SOFIE model from " << kerasWgtsFile << std::endl;
+      std::cout << "[DBSPhysClustererMLP::init] Loaded normalization from " << normFile << std::endl;
+    }
+  }
 
 
   //----------------------------------------------------------------------------------------------------------
@@ -275,10 +317,60 @@ namespace mu2e
   //----------------------------------------------------------------------------------------------------------
   void DBSPhysClustererMLP::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
+    // Multi-hit clusters: keras quality = 1.0 (background)
     if (cluster.hits().size() > 2) {
       cluster.setKerasQ(1.0f);
+      return;
+    }
+
+    // Single-hit clusters: use ML if enabled, otherwise default to 0.0 (signal)
+    if (cluster.hits().size() == 1 && useMLQuality_ && sofiePtr_) {
+      classifyMLSingleHits(cluster, chcol);
     } else {
       cluster.setKerasQ(0.0f);
+    }
+  }
+
+
+  //----------------------------------------------------------------------------------------------------------
+  void DBSPhysClustererMLP::classifyMLSingleHits(BkgCluster& cluster, const ComboHitCollection& chcol)
+  {
+    if (cluster.hits().empty()) {
+      cluster.setKerasQ(0.0f);
+      return;
+    }
+
+    int hitIdx = cluster.hits()[0];
+    const ComboHit& hit = chcol[hitIdx];
+
+    // Extract features: qual, uVar, vVar, wireRes, hcostRes, nStrawHits
+    std::array<float, 6> kerasvars;
+    kerasvars[0] = hit.qual();
+    kerasvars[1] = hit.uVar();
+    kerasvars[2] = hit.vVar();
+    kerasvars[3] = hit.wireRes();
+    kerasvars[4] = hit.hcostRes();
+    kerasvars[5] = static_cast<float>(hit.nStrawHits());
+
+    // Apply z-score normalization
+    std::array<float, 6> normalized;
+    for (size_t i = 0; i < 6; ++i) {
+      normalized[i] = (kerasvars[i] - normMean_[i]) / normStd_[i];
+    }
+
+    // Run inference
+    std::vector<float> kerasout = sofiePtr_->infer(normalized.data());
+    cluster.setKerasQ(kerasout[0]);
+
+    if (diag_ > 1) {
+      std::cout << "[DBSPhysClustererMLP::classifyMLSingleHits]"
+                << " qual=" << kerasvars[0]
+                << " uVar=" << kerasvars[1]
+                << " vVar=" << kerasvars[2]
+                << " wireRes=" << kerasvars[3]
+                << " hcostRes=" << kerasvars[4]
+                << " nStrawHits=" << kerasvars[5]
+                << " kerasQ=" << kerasout[0] << std::endl;
     }
   }
 
