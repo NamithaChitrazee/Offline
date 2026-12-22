@@ -21,6 +21,7 @@ namespace mu2e
     kerasW_            (config.value().kerasWeights()),
     kerasNorm_         (config.value().kerasNorm()),
     useMLQuality_      (config.value().useMLQuality()),
+    kerasQuality_      (config.value().kerasQuality()),
     bkgmask_           (config.value().bkgmsk()),
     sigmask_           (config.value().sigmsk()),
     testflag_          (config.value().testflag()),

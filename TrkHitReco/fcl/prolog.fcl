@@ -88,6 +88,7 @@ TrkHitReco :{
       KerasWeights       : "Offline/TrkHitReco/data/TrainBkgDiagMLP.dat"
       KerasNorm          : "Offline/TrkHitReco/data/TrainBkgDiagMLPNorm.dat"
       UseMLQuality       : true
+      KerasQuality       : 0.5
       Diag               : 0
    }
 

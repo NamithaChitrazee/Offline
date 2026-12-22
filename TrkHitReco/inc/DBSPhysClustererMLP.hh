@@ -40,6 +40,7 @@ namespace mu2e {
         fhicl::Atom<std::string>      kerasWeights{     Name("KerasWeights"),     Comment("Path to SOFIE keras model weights file"), "Offline/TrkHitReco/data/TrainBkgDiagMLP.dat" };
         fhicl::Atom<std::string>      kerasNorm{        Name("KerasNorm"),        Comment("Path to keras normalization constants file"), "Offline/TrkHitReco/data/TrainBkgDiagMLPNorm.dat" };
         fhicl::Atom<bool>             useMLQuality{     Name("UseMLQuality"),     Comment("Use ML to assign keras quality to single-hit clusters"), true };
+        fhicl::Atom<float>            kerasQuality{     Name("KerasQuality"),     Comment("Keras quality cut for background classification"), 0.5f };
         fhicl::Atom<int>              diag{             Name("Diag"),             Comment("Diagnosis level"), 0 };
       };
 
@@ -68,6 +69,7 @@ namespace mu2e {
       std::string   kerasW_;
       std::string   kerasNorm_;
       bool          useMLQuality_;
+      float         kerasQuality_;
       std::shared_ptr<TMVA_SOFIE_TrainBkgDiagMLP::Session> sofiePtr_;
       std::array<float, 6> normMean_;
       std::array<float, 6> normStd_;
