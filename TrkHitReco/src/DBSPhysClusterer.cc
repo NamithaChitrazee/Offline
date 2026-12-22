@@ -236,13 +236,9 @@ namespace mu2e
       int singleHitIdx = singleCluster.hits()[0];
       const ComboHit& singleHit = chcol[singleHitIdx];
       float singleTime = singleHit.correctedTime();
-      float singleX = singleHit.pos().x();
-      float singleY = singleHit.pos().y();
-      float singlePhi = std::atan2(singleY, singleX);
+      float singlePhi = std::atan2(singleHit.pos().y(), singleHit.pos().x());
 
-      BkgCluster* bestMatch = nullptr;
-      float bestDistance = std::numeric_limits<float>::max();
-
+      bool matched = false;
       for (auto& multiCluster : multiHitClusters) {
         for (int hitIdx : multiCluster->hits()) {
           const ComboHit& hit = chcol[hitIdx];
@@ -254,22 +250,13 @@ namespace mu2e
           dphi = std::abs(std::atan2(std::sin(dphi), std::cos(dphi)));
           if (dphi > cleanupDeltaPhi_) continue;
 
-          float dx = hit.pos().x() - singleX;
-          float dy = hit.pos().y() - singleY;
-          float dz = hit.pos().z() - singleHit.pos().z();
-          float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
-
-          if (dist < bestDistance) {
-            bestDistance = dist;
-            bestMatch = multiCluster;
-          }
+          multiCluster->addHit(singleHitIdx);
+          singleCluster.hits().clear();
+          mergedIndices.push_back(idx);
+          matched = true;
+          break;
         }
-      }
-
-      if (bestMatch != nullptr) {
-        bestMatch->addHit(singleHitIdx);
-        singleCluster.hits().clear();
-        mergedIndices.push_back(idx);
+        if (matched) break;
       }
     }
 
