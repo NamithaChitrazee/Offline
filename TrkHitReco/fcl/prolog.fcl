@@ -74,6 +74,7 @@ TrkHitReco :{
       CleanClusters   : false
       CleanDistance   : 100.0
       MinNSHSingle    : 10
+      MinQual         : 0.01
       Diag            : 0
    }
 

@@ -22,6 +22,7 @@ namespace mu2e
     cleanClusters_  (config.value().cleanClusters()),
     cleanDistance_  (config.value().cleanDistance()),
     minNSHSingle_   (config.value().minNSHSingle()),
+    minQual_        (config.value().minQual()),
     diag_           (config.value().diag())
   {
   }
@@ -269,9 +270,9 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Clean up single-hit clusters: veto those with high nStrawHits.
+  // Clean up single-hit clusters: veto those with high nStrawHits or low quality.
   // For each single-hit cluster:
-  // - If nStrawHits > minNSHSingle, mark it as background and keep it as a vetoed cluster
+  // - If nStrawHits > minNSHSingle OR qual < minQual, mark it as background and keep it as a vetoed cluster
   void DBSPhysClusterer::cleanClusters(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
   {
     std::vector<size_t> singleHitIndices;
@@ -292,23 +293,33 @@ namespace mu2e
       unsigned hitIdx = singleCluster.hits().at(0);
       const auto& hit = chcol[hitIdx];
 
-      // Check if this single-hit cluster should be vetoed based on nStrawHits
-      if (hit.nStrawHits() > minNSHSingle_) {
+      bool vetoByNSH = hit.nStrawHits() > minNSHSingle_;
+      bool vetoByQual = hit.qual() < minQual_;
+
+      // Veto if either condition is met
+      if (vetoByNSH || vetoByQual) {
         // Mark as background and keep as vetoed cluster
         singleCluster.setKerasQ(1.0f);
         ++nVetoed;
         nVetoedSingleHits_ += hit.nStrawHits();
         ++nVetoedSingleHitClusters_;
 
-        if (diag_ > 0)
-          std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed single-hit cluster (hit " << hitIdx
-                    << ") with nStrawHits=" << hit.nStrawHits() << " > " << minNSHSingle_ << std::endl;
+        if (diag_ > 0) {
+          std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed single-hit cluster (hit " << hitIdx << "):";
+          if (vetoByNSH)
+            std::cout << " nStrawHits=" << hit.nStrawHits() << " > " << minNSHSingle_;
+          if (vetoByQual) {
+            if (vetoByNSH) std::cout << " AND";
+            std::cout << " qual=" << hit.qual() << " < " << minQual_;
+          }
+          std::cout << std::endl;
+        }
       }
     }
 
     if (diag_ > 0) {
-      std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed " << nVetoed
-                << " single-hit clusters with nStrawHits > " << minNSHSingle_ << std::endl;
+      std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed " << nVetoed << " single-hit clusters"
+                << " (nStrawHits > " << minNSHSingle_ << " OR qual < " << minQual_ << ")" << std::endl;
     }
   }
 
