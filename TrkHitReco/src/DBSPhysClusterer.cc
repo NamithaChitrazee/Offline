@@ -269,10 +269,9 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Clean up single-hit clusters: veto those with high nStrawHits or merge with nearby multi-hit clusters.
+  // Clean up single-hit clusters: veto those with high nStrawHits.
   // For each single-hit cluster:
   // - If nStrawHits > minNSHSingle, mark it as background and keep it as a vetoed cluster
-  // - Otherwise, find the closest multi-hit cluster within cleanDistance_ and merge if found
   void DBSPhysClusterer::cleanClusters(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
   {
     std::vector<size_t> singleHitIndices;
@@ -285,7 +284,6 @@ namespace mu2e
       }
     }
 
-    unsigned nMerged = 0;
     unsigned nVetoed = 0;
 
     // Process each single-hit cluster
@@ -305,55 +303,12 @@ namespace mu2e
         if (diag_ > 0)
           std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed single-hit cluster (hit " << hitIdx
                     << ") with nStrawHits=" << hit.nStrawHits() << " > " << minNSHSingle_ << std::endl;
-        continue;
       }
-
-      // Find the closest multi-hit cluster for merging
-      float minDist = cleanDistance_;
-      size_t closestMultiIdx = std::numeric_limits<size_t>::max();
-
-      for (size_t mi = 0; mi < clusters.size(); ++mi) {
-        if (mi == si) continue; // Skip the single-hit cluster itself
-        if (clusters[mi].hits().size() <= 1) continue; // Only consider multi-hit clusters
-
-        const auto& multiCluster = clusters[mi];
-        float dx = hit.pos().x() - multiCluster.pos().x();
-        float dy = hit.pos().y() - multiCluster.pos().y();
-        float dz = hit.pos().z() - multiCluster.pos().z();
-        float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-
-        if (dist < minDist) {
-          minDist = dist;
-          closestMultiIdx = mi;
-        }
-      }
-
-      // If a close multi-hit cluster was found, merge the hit into it
-      if (closestMultiIdx != std::numeric_limits<size_t>::max()) {
-        clusters[closestMultiIdx].addHit(hitIdx);
-        ++nMerged;
-
-        if (diag_ > 0)
-          std::cout << "[DBSPhysClusterer::cleanClusters] Merged single-hit cluster (hit " << hitIdx
-                    << ") into multi-hit cluster at distance " << minDist << " mm" << std::endl;
-      }
-    }
-
-    // Remove empty single-hit clusters by erasing them from the collection
-    clusters.erase(
-      std::remove_if(clusters.begin(), clusters.end(),
-        [](const BkgCluster& cluster) { return cluster.hits().empty(); }),
-      clusters.end()
-    );
-
-    // Recalculate cluster properties after merging
-    for (auto& cluster : clusters) {
-      calculateCluster(cluster, chcol);
     }
 
     if (diag_ > 0) {
-      std::cout << "[DBSPhysClusterer::cleanClusters] Merged " << nMerged << " single-hit clusters, "
-                << "vetoed " << nVetoed << " single-hit clusters with nStrawHits > " << minNSHSingle_ << std::endl;
+      std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed " << nVetoed
+                << " single-hit clusters with nStrawHits > " << minNSHSingle_ << std::endl;
     }
   }
 
