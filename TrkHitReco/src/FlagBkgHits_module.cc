@@ -19,6 +19,7 @@
 #include "Offline/TrkHitReco/inc/DBSClusterer.hh"
 #include "Offline/TrkHitReco/inc/DBSStereoClusterer.hh"
 #include "Offline/TrkHitReco/inc/DBSPhysClusterer.hh"
+#include "Offline/TrkHitReco/inc/DBSPhysClustererMLP.hh"
 
 #include <string>
 #include <vector>
@@ -49,14 +50,15 @@ namespace mu2e
         fhicl::Atom<std::string>                      outputLevel{          Name("OutputLevel"),          Comment("Level of the output ComboHitCollection") };
         fhicl::OptionalTable<TNTClusterer::Config>    TNTClustering{        Name("TNTClustering"),        Comment("TNT Clusterer config") };
         fhicl::OptionalTable<Chi2Clusterer::Config>   Chi2Clustering{       Name("Chi2Clustering"),       Comment("Chi2 Clusterer config") };
-        fhicl::OptionalTable<DBSClusterer::Config>       DBSClustering{      Name("DBSClustering"),       Comment("DBS Clusterer config") };
-        fhicl::OptionalTable<DBSStereoClusterer::Config> DBSStereoClustering{Name("DBSStereoClustering"), Comment("DBS Stereo Clusterer config") };
-        fhicl::OptionalTable<DBSPhysClusterer::Config>   DBSPhysClustering{  Name("DBSPhysClustering"),   Comment("DBS Physics-cut Clusterer config") };
+        fhicl::OptionalTable<DBSClusterer::Config>         DBSClustering{      Name("DBSClustering"),       Comment("DBS Clusterer config") };
+        fhicl::OptionalTable<DBSStereoClusterer::Config>   DBSStereoClustering{Name("DBSStereoClustering"), Comment("DBS Stereo Clusterer config") };
+        fhicl::OptionalTable<DBSPhysClusterer::Config>     DBSPhysClustering{  Name("DBSPhysClustering"),   Comment("DBS Physics-cut Clusterer config") };
+        fhicl::OptionalTable<DBSPhysClustererMLP::Config>  DBSPhysMLPClustering{Name("DBSPhysMLPClustering"),Comment("DBS Physics-cut MLP Clusterer config") };
         fhicl::Atom<float>                            kerasQuality{         Name("KerasQuality"),         Comment("Keras quality cut") };
         fhicl::Atom<int>                              debugLevel{           Name("DebugLevel"),           Comment("Debug"),0 };
       };
 
-      enum clusterer {TNT=1, Chi2=2, DBS=3, DBSSTEREO=4, DBSPHYS=5};
+      enum clusterer {TNT=1, Chi2=2, DBS=3, DBSSTEREO=4, DBSPHYS=5, DBSPHYSMLP=6};
       explicit FlagBkgHits(const art::EDProducer::Table<Config>& config);
       void beginJob() override;
       void produce(art::Event& event) override;
@@ -153,6 +155,15 @@ namespace mu2e
                                          << "physics.producers.FlagBkgHits.DBSPhysClustering : {@table::TrkHitReco.DBSPhysClusterer}" << std::endl;
           }
           clusterer_ = std::make_unique<DBSPhysClusterer>(config().DBSPhysClustering());
+          break;
+
+        case DBSPHYSMLP:
+          if (!config().DBSPhysMLPClustering())
+          {
+            throw cet::exception("RECO") << "FlagBkgHits: DBSPhysClustererMLP is not configured. Configure by adding\n"
+                                         << "physics.producers.FlagBkgHits.DBSPhysMLPClustering : {@table::TrkHitReco.DBSPhysClustererMLP}" << std::endl;
+          }
+          clusterer_ = std::make_unique<DBSPhysClustererMLP>(config().DBSPhysMLPClustering());
           break;
 
         default:
