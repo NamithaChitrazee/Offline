@@ -121,6 +121,10 @@ namespace mu2e
       classifyCluster(cluster, chcol);
     }
 
+    std::sort(clusters.begin(), clusters.end(), [](const BkgCluster& a, const BkgCluster& b){
+      return a.time() < b.time();
+    });
+
     if (cleanClusters_) {
       cleanClusters(clusters, chcol);
     }
