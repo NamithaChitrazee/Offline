@@ -215,10 +215,8 @@ namespace mu2e
 
   //----------------------------------------------------------------------------------------------------------
   // Classify a cluster as background using delta_z2.
-  // Sets kerasQ = 1.0 for background, 0.0 otherwise.
-  //
-  // Background (delta-electron / Compton) clusters have small extent in z.
-  // Threshold: deltaZ2 > DeltaZ2Threshold indicates background cluster
+  // Sets kerasQ = 1.0 for clusters with size >= 2.
+  // For clusters with size < 2, let cleanClusters() handle them.
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
     if (cluster.hits().size() < 2) {
@@ -226,46 +224,10 @@ namespace mu2e
       for (const auto& chit : cluster.hits()) {
         nSmallClusterHits_ += chcol[chit].nStrawHits();
       }
-      if (diag_ > 0)
-        std::cout << "[DBSPhysClusterer] Small cluster (size < 2) with "
-                  << cluster.hits().size() << " combo hits, "
-                  << "total straw hits = ";
-      unsigned hitSum = 0;
-      for (const auto& chit : cluster.hits()) {
-        hitSum += chcol[chit].nStrawHits();
-      }
-      if (diag_ > 0)
-        std::cout << hitSum << std::endl;
-      if (diag_ > 0) {
-        for (const auto& chit : cluster.hits()) {
-          const auto& hit = chcol[chit];
-          std::cout << "[DBSPhysClusterer::classifyCluster] Small cluster hit: "
-                    << "qual=" << hit.qual()
-                    << " nStrawHits=" << hit.nStrawHits()
-                    << " wVar=" << hit.wVar() << std::endl;
-        }
-      }
-      cluster.setKerasQ(0.0);
       return;
     }
 
-    std::vector<float> z_hits;
-    z_hits.reserve(cluster.hits().size());
-    for (const auto& chit : cluster.hits()) {
-      const auto& hit = chcol[chit];
-      z_hits.push_back(hit.pos().z());
-    }
-
-    std::sort(z_hits.begin(), z_hits.end());
-    float deltaZ2 = std::abs(z_hits.back() - z_hits.front());
-    bool isBkg = deltaZ2 > deltaZ2Threshold_;
-
-    cluster.setKerasQ(isBkg ? 1.0f : 0.0f);
-
-    if (diag_ > 0)
-      std::cout << "[DBSPhysClusterer] deltaZ2=" << deltaZ2
-                << " threshold=" << deltaZ2Threshold_
-                << " isBkg=" << isBkg << std::endl;
+    cluster.setKerasQ(1.0f);
   }
 
 
