@@ -21,6 +21,7 @@ namespace mu2e
     testflag_       (config.value().testflag()),
     cleanClusters_  (config.value().cleanClusters()),
     cleanDistance_  (config.value().cleanDistance()),
+    minNSHSingle_   (config.value().minNSHSingle()),
     diag_           (config.value().diag())
   {
   }
@@ -268,10 +269,10 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Merge single-hit clusters with nearby multi-hit clusters.
-  // For each single-hit cluster, find the closest multi-hit cluster within cleanDistance_.
-  // If found, move the hit from the single-hit cluster to the multi-hit cluster,
-  // then remove the now-empty single-hit cluster.
+  // Clean up single-hit clusters: veto those with high nStrawHits or merge with nearby multi-hit clusters.
+  // For each single-hit cluster:
+  // - If nStrawHits > minNSHSingle, mark it as background and keep it as a vetoed cluster
+  // - Otherwise, find the closest multi-hit cluster within cleanDistance_ and merge if found
   void DBSPhysClusterer::cleanClusters(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
   {
     std::vector<size_t> singleHitIndices;
@@ -285,6 +286,7 @@ namespace mu2e
     }
 
     unsigned nMerged = 0;
+    unsigned nVetoed = 0;
 
     // Process each single-hit cluster
     for (size_t si : singleHitIndices) {
@@ -292,7 +294,21 @@ namespace mu2e
       unsigned hitIdx = singleCluster.hits().at(0);
       const auto& hit = chcol[hitIdx];
 
-      // Find the closest multi-hit cluster
+      // Check if this single-hit cluster should be vetoed based on nStrawHits
+      if (hit.nStrawHits() > minNSHSingle_) {
+        // Mark as background and keep as vetoed cluster
+        singleCluster.setKerasQ(1.0f);
+        ++nVetoed;
+        nVetoedSingleHits_ += hit.nStrawHits();
+        ++nVetoedSingleHitClusters_;
+
+        if (diag_ > 0)
+          std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed single-hit cluster (hit " << hitIdx
+                    << ") with nStrawHits=" << hit.nStrawHits() << " > " << minNSHSingle_ << std::endl;
+        continue;
+      }
+
+      // Find the closest multi-hit cluster for merging
       float minDist = cleanDistance_;
       size_t closestMultiIdx = std::numeric_limits<size_t>::max();
 
@@ -335,8 +351,10 @@ namespace mu2e
       calculateCluster(cluster, chcol);
     }
 
-    if (diag_ > 0)
-      std::cout << "[DBSPhysClusterer::cleanClusters] Merged " << nMerged << " single-hit clusters" << std::endl;
+    if (diag_ > 0) {
+      std::cout << "[DBSPhysClusterer::cleanClusters] Merged " << nMerged << " single-hit clusters, "
+                << "vetoed " << nVetoed << " single-hit clusters with nStrawHits > " << minNSHSingle_ << std::endl;
+    }
   }
 
 }
