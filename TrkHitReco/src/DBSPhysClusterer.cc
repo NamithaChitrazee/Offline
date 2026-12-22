@@ -9,15 +9,17 @@
 namespace mu2e
 {
   DBSPhysClusterer::DBSPhysClusterer(const std::optional<Config> config) :
-    DBSminExpand_   (config.value().DBSminN()),
-    deltaTime_      (config.value().hitDeltaTime()),
-    deltaZ_         (config.value().hitDeltaZ()),
-    deltaXY2_       (config.value().hitDeltaXY() * config.value().hitDeltaXY()),
-    minClusterHits_ (config.value().minClusterHits()),
-    bkgmask_        (config.value().bkgmsk()),
-    sigmask_        (config.value().sigmsk()),
-    testflag_       (config.value().testflag()),
-    diag_           (config.value().diag())
+    DBSminExpand_      (config.value().DBSminN()),
+    deltaTime_         (config.value().hitDeltaTime()),
+    deltaZ_            (config.value().hitDeltaZ()),
+    deltaXY2_          (config.value().hitDeltaXY() * config.value().hitDeltaXY()),
+    minClusterHits_    (config.value().minClusterHits()),
+    cleanupDeltaTime_  (config.value().cleanupDeltaTime()),
+    cleanupDeltaPhi_   (config.value().cleanupDeltaPhi() * M_PI / 180.0f),
+    bkgmask_           (config.value().bkgmsk()),
+    sigmask_           (config.value().sigmsk()),
+    testflag_          (config.value().testflag()),
+    diag_              (config.value().diag())
   {
   }
 
@@ -118,7 +120,10 @@ namespace mu2e
       return a.time() < b.time();
     });
 
+    cleanupSingleHits(clusters, chcol);
+
     for (auto& cluster : clusters) {
+      calculateCluster(cluster, chcol);
       classifyCluster(cluster, chcol);
     }
   }
@@ -207,6 +212,76 @@ namespace mu2e
     cluster.time(ctime);
     cluster.pos(XYZVectorF(cx, cy, cz));
     cluster.edep(cedep);
+  }
+
+
+  //----------------------------------------------------------------------------------------------------------
+  void DBSPhysClusterer::cleanupSingleHits(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
+  {
+    std::vector<size_t> singleIdxInCollection;
+    std::vector<BkgCluster*> multiHitClusters;
+
+    for (size_t i = 0; i < clusters.size(); ++i) {
+      if (clusters[i].hits().size() == 1) {
+        singleIdxInCollection.push_back(i);
+      } else {
+        multiHitClusters.push_back(&clusters[i]);
+      }
+    }
+
+    std::vector<size_t> mergedIndices;
+
+    for (size_t idx : singleIdxInCollection) {
+      BkgCluster& singleCluster = clusters[idx];
+      int singleHitIdx = singleCluster.hits()[0];
+      const ComboHit& singleHit = chcol[singleHitIdx];
+      float singleTime = singleHit.correctedTime();
+      float singleX = singleHit.pos().x();
+      float singleY = singleHit.pos().y();
+      float singlePhi = std::atan2(singleY, singleX);
+
+      BkgCluster* bestMatch = nullptr;
+      float bestDistance = std::numeric_limits<float>::max();
+
+      for (auto& multiCluster : multiHitClusters) {
+        for (int hitIdx : multiCluster->hits()) {
+          const ComboHit& hit = chcol[hitIdx];
+          float dt = std::abs(hit.correctedTime() - singleTime);
+          if (dt > cleanupDeltaTime_) continue;
+
+          float hitPhi = std::atan2(hit.pos().y(), hit.pos().x());
+          float dphi = hitPhi - singlePhi;
+          dphi = std::abs(std::atan2(std::sin(dphi), std::cos(dphi)));
+          if (dphi > cleanupDeltaPhi_) continue;
+
+          float dx = hit.pos().x() - singleX;
+          float dy = hit.pos().y() - singleY;
+          float dz = hit.pos().z() - singleHit.pos().z();
+          float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
+
+          if (dist < bestDistance) {
+            bestDistance = dist;
+            bestMatch = multiCluster;
+          }
+        }
+      }
+
+      if (bestMatch != nullptr) {
+        bestMatch->addHit(singleHitIdx);
+        singleCluster.hits().clear();
+        mergedIndices.push_back(idx);
+      }
+    }
+
+    std::sort(mergedIndices.rbegin(), mergedIndices.rend());
+    for (size_t idx : mergedIndices) {
+      clusters.erase(clusters.begin() + idx);
+    }
+
+    if (diag_ > 1 && !mergedIndices.empty()) {
+      std::cout << "[DBSPhysClusterer::cleanupSingleHits] merged " << mergedIndices.size()
+                << " single-hit clusters into multi-hit clusters" << std::endl;
+    }
   }
 
 

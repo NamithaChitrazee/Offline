@@ -61,15 +61,17 @@ TrkHitReco :{
    }
 
    DBSPhysClusterer : {
-      DBSminExpand    : 1
-      DeltaTime       : 30
-      DeltaZ          : 800
-      DeltaXY         : 30
-      MinClusterHits  : 1
-      TestFlag        : false
-      BackgroundMask  : []
-      SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
-      Diag            : 0
+      DBSminExpand       : 1
+      DeltaTime          : 30
+      DeltaZ             : 800
+      DeltaXY            : 30
+      MinClusterHits     : 1
+      TestFlag           : false
+      BackgroundMask     : []
+      SignalMask         : ["TimeSelection", "EnergySelection", "RadiusSelection"]
+      CleanupDeltaTime   : 5.0
+      CleanupDeltaPhi    : 5.0
+      Diag               : 0
    }
 
    Chi2Clusterer : {
