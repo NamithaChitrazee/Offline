@@ -14,8 +14,6 @@ namespace mu2e
     deltaZ_         (config.value().hitDeltaZ()),
     deltaXY2_       (config.value().hitDeltaXY() * config.value().hitDeltaXY()),
     minClusterHits_ (config.value().minClusterHits()),
-    deltaZ2Threshold_(config.value().deltaZ2Threshold()),
-    minNsh_         (config.value().minNsh()),
     bkgmask_        (config.value().bkgmsk()),
     sigmask_        (config.value().sigmsk()),
     testflag_       (config.value().testflag()),
@@ -213,20 +211,13 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Classify a cluster as background using delta_z2.
-  // Sets kerasQ = 1.0 for clusters with size >= 2.
-  // For clusters with size < 2, let cleanClusters() handle them.
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
-    if (cluster.hits().size() < 2) {
-      ++nSmallClusters_;
-      for (const auto& chit : cluster.hits()) {
-        nSmallClusterHits_ += chcol[chit].nStrawHits();
-      }
-      return;
+    if (cluster.hits().size() > 2) {
+      cluster.setKerasQ(1.0f);
+    } else {
+      cluster.setKerasQ(0.0f);
     }
-
-    cluster.setKerasQ(1.0f);
   }
 
 

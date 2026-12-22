@@ -62,12 +62,10 @@ TrkHitReco :{
 
    DBSPhysClusterer : {
       DBSminExpand    : 1
-      DeltaTime       : 20
+      DeltaTime       : 30
       DeltaZ          : 800
       DeltaXY         : 30
       MinClusterHits  : 1
-      DeltaZ2Threshold: 100.0
-      MinNsh          : 2
       TestFlag        : false
       BackgroundMask  : []
       SignalMask      : ["TimeSelection", "EnergySelection", "RadiusSelection"]
