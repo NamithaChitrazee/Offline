@@ -37,6 +37,7 @@ namespace mu2e {
         fhicl::Atom<bool>             testflag{         Name("TestFlag"),         Comment("Test hit flags") };
         fhicl::Atom<bool>             cleanClusters{    Name("CleanClusters"),    Comment("Merge single-hit clusters with nearby multi-hit clusters"), false };
         fhicl::Atom<float>            cleanDistance{    Name("CleanDistance"),    Comment("Max distance for merging single-hit clusters [mm]"), 100.0f };
+        fhicl::Atom<unsigned>         minNSHSingle{     Name("MinNSHSingle"),     Comment("Min nStrawHits for single-hit cluster veto (veto if > this value)"), 10 };
         fhicl::Atom<int>              diag{             Name("Diag"),             Comment("Diagnosis level"), 0 };
       };
 
@@ -66,9 +67,12 @@ namespace mu2e {
       bool          testflag_;
       bool          cleanClusters_;
       float         cleanDistance_;
+      unsigned      minNSHSingle_;
       int           diag_;
       mutable unsigned nSmallClusters_ = 0;
       mutable unsigned nSmallClusterHits_ = 0;
+      mutable unsigned nVetoedSingleHits_ = 0;
+      mutable unsigned nVetoedSingleHitClusters_ = 0;
   };
 }
 
