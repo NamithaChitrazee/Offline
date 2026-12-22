@@ -120,10 +120,6 @@ namespace mu2e
       calculateCluster(cluster, chcol);
       classifyCluster(cluster, chcol);
     }
-
-    if (cleanClusters_) {
-      cleanClusters(clusters, chcol);
-    }
   }
 
 
@@ -214,10 +210,11 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Classify a cluster as background using delta_z2.
+  // Classify a cluster as background using delta_z2 or veto single-hit clusters.
   // Sets kerasQ = 1.0 for background, 0.0 otherwise.
   //
-  // Background (delta-electron / Compton) clusters have small extent in z.
+  // For single-hit clusters: veto if nStrawHits > minNSHSingle OR qual < minQual
+  // For multi-hit clusters: background (delta-electron / Compton) clusters have small extent in z.
   // Threshold: deltaZ2 > DeltaZ2Threshold indicates background cluster
   void DBSPhysClusterer::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
@@ -226,6 +223,28 @@ namespace mu2e
       for (const auto& chit : cluster.hits()) {
         nSmallClusterHits_ += chcol[chit].nStrawHits();
       }
+
+      // For single-hit clusters, check veto conditions
+      if (cluster.hits().size() == 1 && cleanClusters_) {
+        unsigned hitIdx = cluster.hits().at(0);
+        const auto& hit = chcol[hitIdx];
+
+        bool vetoByNSH = hit.nStrawHits() > minNSHSingle_;
+        bool vetoByQual = hit.qual() < minQual_;
+
+        if (vetoByNSH || vetoByQual) {
+          cluster.setKerasQ(1.0f);
+          ++nVetoedSingleHitClusters_;
+          nVetoedSingleHits_ += hit.nStrawHits();
+
+          if (diag_ > 0)
+            std::cout << "[DBSPhysClusterer::classifyCluster] Vetoed single-hit cluster (hit " << hitIdx
+                      << ") with nStrawHits=" << hit.nStrawHits() << " qual=" << hit.qual() << std::endl;
+          return;
+        }
+      }
+
+      // Otherwise, single-hit clusters are not background by default
       if (diag_ > 0)
         std::cout << "[DBSPhysClusterer] Small cluster (size < 2) with "
                   << cluster.hits().size() << " combo hits, "
@@ -270,56 +289,15 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  // Clean up single-hit clusters: veto those with high nStrawHits or low quality.
-  // For each single-hit cluster:
-  // - If nStrawHits > minNSHSingle OR qual < minQual, mark it as background and keep it as a vetoed cluster
+  // Note: Single-hit cluster veto logic is now integrated into classifyCluster()
+  // This function is kept for backward compatibility but does nothing.
   void DBSPhysClusterer::cleanClusters(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
   {
-    std::vector<size_t> singleHitIndices;
-    singleHitIndices.reserve(clusters.size());
-
-    // Find all single-hit clusters
-    for (size_t i = 0; i < clusters.size(); ++i) {
-      if (clusters[i].hits().size() == 1) {
-        singleHitIndices.push_back(i);
-      }
-    }
-
-    unsigned nVetoed = 0;
-
-    // Process each single-hit cluster
-    for (size_t si : singleHitIndices) {
-      BkgCluster& singleCluster = clusters[si];
-      unsigned hitIdx = singleCluster.hits().at(0);
-      const auto& hit = chcol[hitIdx];
-
-      bool vetoByNSH = hit.nStrawHits() > minNSHSingle_;
-      bool vetoByQual = hit.qual() < minQual_;
-
-      // Veto if either condition is met
-      if (vetoByNSH || vetoByQual) {
-        // Mark as background and keep as vetoed cluster
-        singleCluster.setKerasQ(1.0f);
-        ++nVetoed;
-        nVetoedSingleHits_ += hit.nStrawHits();
-        ++nVetoedSingleHitClusters_;
-
-        if (diag_ > 0) {
-          std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed single-hit cluster (hit " << hitIdx << "):";
-          if (vetoByNSH)
-            std::cout << " nStrawHits=" << hit.nStrawHits() << " > " << minNSHSingle_;
-          if (vetoByQual) {
-            if (vetoByNSH) std::cout << " AND";
-            std::cout << " qual=" << hit.qual() << " < " << minQual_;
-          }
-          std::cout << std::endl;
-        }
-      }
-    }
-
+    // Veto logic for single-hit clusters is now handled in classifyCluster()
     if (diag_ > 0) {
-      std::cout << "[DBSPhysClusterer::cleanClusters] Vetoed " << nVetoed << " single-hit clusters"
-                << " (nStrawHits > " << minNSHSingle_ << " OR qual < " << minQual_ << ")" << std::endl;
+      std::cout << "[DBSPhysClusterer::cleanClusters] Summary: " << nVetoedSingleHitClusters_
+                << " single-hit clusters vetoed (nStrawHits > " << minNSHSingle_
+                << " OR qual < " << minQual_ << ")" << std::endl;
     }
   }
 
