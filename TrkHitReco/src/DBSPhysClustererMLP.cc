@@ -35,9 +35,9 @@ namespace mu2e
 
     // Load z-score normalization constants
     // Expected format (one line per feature): <name> <mean> <std>
-    // Order must match kerasvars: qual, uVar, vVar, wireRes, hcostRes, nStrawHits
-    static const std::array<std::string, 6> kFeatureNames = {
-      "qual", "uVar", "vVar", "wireRes", "hcostRes", "nStrawHits"
+    // Order must match kerasvars: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits
+    static const std::array<std::string, 7> kFeatureNames = {
+      "qual", "uVar", "vVar", "wireRes", "hcostRes", "hphiRes", "nStrawHits"
     };
     std::map<std::string, size_t> nameToIdx;
     for (size_t i = 0; i < kFeatureNames.size(); ++i) nameToIdx[kFeatureNames[i]] = i;
@@ -278,18 +278,19 @@ namespace mu2e
     int hitIdx = cluster.hits()[0];
     const ComboHit& hit = chcol[hitIdx];
 
-    // Extract features: qual, uVar, vVar, wireRes, hcostRes, nStrawHits
-    std::array<float, 6> kerasvars;
+    // Extract features: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits
+    std::array<float, 7> kerasvars;
     kerasvars[0] = hit.qual();
     kerasvars[1] = hit.uVar();
     kerasvars[2] = hit.vVar();
     kerasvars[3] = hit.wireRes();
     kerasvars[4] = hit.hcostRes();
-    kerasvars[5] = static_cast<float>(hit.nStrawHits());
+    kerasvars[5] = hit.hphiRes();
+    kerasvars[6] = static_cast<float>(hit.nStrawHits());
 
     // Apply z-score normalization
-    std::array<float, 6> normalized;
-    for (size_t i = 0; i < 6; ++i) {
+    std::array<float, 7> normalized;
+    for (size_t i = 0; i < 7; ++i) {
       normalized[i] = (kerasvars[i] - normMean_[i]) / normStd_[i];
     }
 
@@ -304,7 +305,8 @@ namespace mu2e
                 << " vVar=" << kerasvars[2]
                 << " wireRes=" << kerasvars[3]
                 << " hcostRes=" << kerasvars[4]
-                << " nStrawHits=" << kerasvars[5]
+                << " hphiRes=" << kerasvars[5]
+                << " nStrawHits=" << kerasvars[6]
                 << " kerasQ=" << kerasout[0] << std::endl;
     }
   }
