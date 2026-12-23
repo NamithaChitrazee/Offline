@@ -62,8 +62,8 @@ namespace mu2e {
       std::string   kerasW_;
       std::string   kerasNorm_;
       std::shared_ptr<TMVA_SOFIE_TrainBkgDiagMLP::Session> sofiePtr_;
-      std::array<float, 12> normMean_;
-      std::array<float, 12> normStd_;
+      std::array<float, 13> normMean_;
+      std::array<float, 13> normStd_;
       StrawHitFlag  bkgmask_;
       StrawHitFlag  sigmask_;
       bool          testflag_;

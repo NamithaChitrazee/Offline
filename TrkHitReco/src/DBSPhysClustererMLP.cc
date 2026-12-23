@@ -35,11 +35,11 @@ namespace mu2e
 
     // Load z-score normalization constants
     // Expected format (one line per feature): <name> <mean> <std>
-    // Order must match kerasvars: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits,
-    //                             energyDep, transRes, uPos, vPos, phi
-    static const std::array<std::string, 12> kFeatureNames = {
-      "qual", "uVar", "vVar", "wireRes", "hcostRes", "hphiRes", "nStrawHits",
-      "energyDep", "transRes", "uPos", "vPos", "phi"
+    // Order must match kerasvars: qual, wireRes, hcostRes, hphiRes, nStrawHits,
+    //                             energyDep, transRes, uPos, vPos, phi, timeRes, wireDist, driftTime
+    static const std::array<std::string, 13> kFeatureNames = {
+      "qual", "wireRes", "hcostRes", "hphiRes", "nStrawHits",
+      "energyDep", "transRes", "uPos", "vPos", "phi", "timeRes", "wireDist", "driftTime"
     };
     std::map<std::string, size_t> nameToIdx;
     for (size_t i = 0; i < kFeatureNames.size(); ++i) nameToIdx[kFeatureNames[i]] = i;
@@ -280,25 +280,26 @@ namespace mu2e
     int hitIdx = cluster.hits()[0];
     const ComboHit& hit = chcol[hitIdx];
 
-    // Extract features: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits,
-    //                   energyDep, transRes, uPos, vPos, phi
-    std::array<float, 12> kerasvars;
+    // Extract features: qual, wireRes, hcostRes, hphiRes, nStrawHits,
+    //                   energyDep, transRes, uPos, vPos, phi, timeRes, wireDist, driftTime
+    std::array<float, 13> kerasvars;
     kerasvars[0] = hit.qual();
-    kerasvars[1] = hit.uVar();
-    kerasvars[2] = hit.vVar();
-    kerasvars[3] = hit.wireRes();
-    kerasvars[4] = hit.hcostRes();
-    kerasvars[5] = hit.hphiRes();
-    kerasvars[6] = static_cast<float>(hit.nStrawHits());
-    kerasvars[7] = hit.energyDep();
-    kerasvars[8] = hit.transRes();
-    kerasvars[9] = hit.uPos();
-    kerasvars[10] = hit.vPos();
-    kerasvars[11] = hit.phi();
+    kerasvars[1] = hit.wireRes();
+    kerasvars[2] = hit.hcostRes();
+    kerasvars[3] = hit.hphiRes();
+    kerasvars[4] = static_cast<float>(hit.nStrawHits());
+    kerasvars[5] = hit.energyDep();
+    kerasvars[6] = hit.transRes();
+    kerasvars[7] = hit.uPos();
+    kerasvars[8] = hit.vPos();
+    kerasvars[9] = hit.phi();
+    kerasvars[10] = hit.timeRes();
+    kerasvars[11] = hit.wireDist();
+    kerasvars[12] = hit.driftTime();
 
     // Apply z-score normalization
-    std::array<float, 12> normalized;
-    for (size_t i = 0; i < 12; ++i) {
+    std::array<float, 13> normalized;
+    for (size_t i = 0; i < 13; ++i) {
       normalized[i] = (kerasvars[i] - normMean_[i]) / normStd_[i];
     }
 
@@ -309,17 +310,18 @@ namespace mu2e
     if (diag_ > 1) {
       std::cout << "[DBSPhysClustererMLP::classifyMLSingleHits]"
                 << " qual=" << kerasvars[0]
-                << " uVar=" << kerasvars[1]
-                << " vVar=" << kerasvars[2]
-                << " wireRes=" << kerasvars[3]
-                << " hcostRes=" << kerasvars[4]
-                << " hphiRes=" << kerasvars[5]
-                << " nStrawHits=" << kerasvars[6]
-                << " energyDep=" << kerasvars[7]
-                << " transRes=" << kerasvars[8]
-                << " uPos=" << kerasvars[9]
-                << " vPos=" << kerasvars[10]
-                << " phi=" << kerasvars[11]
+                << " wireRes=" << kerasvars[1]
+                << " hcostRes=" << kerasvars[2]
+                << " hphiRes=" << kerasvars[3]
+                << " nStrawHits=" << kerasvars[4]
+                << " energyDep=" << kerasvars[5]
+                << " transRes=" << kerasvars[6]
+                << " uPos=" << kerasvars[7]
+                << " vPos=" << kerasvars[8]
+                << " phi=" << kerasvars[9]
+                << " timeRes=" << kerasvars[10]
+                << " wireDist=" << kerasvars[11]
+                << " driftTime=" << kerasvars[12]
                 << " kerasQ=" << kerasout[0] << std::endl;
     }
   }
