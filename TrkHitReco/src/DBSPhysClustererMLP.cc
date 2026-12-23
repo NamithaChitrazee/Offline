@@ -16,12 +16,8 @@ namespace mu2e
     deltaZ_            (config.value().hitDeltaZ()),
     deltaXY2_          (config.value().hitDeltaXY() * config.value().hitDeltaXY()),
     minClusterHits_    (config.value().minClusterHits()),
-    cleanupDeltaTime_  (config.value().cleanupDeltaTime()),
-    cleanupDeltaPhi_   (config.value().cleanupDeltaPhi() * M_PI / 180.0f),
     kerasW_            (config.value().kerasWeights()),
     kerasNorm_         (config.value().kerasNorm()),
-    useMLQuality_      (config.value().useMLQuality()),
-    kerasQuality_      (config.value().kerasQuality()),
     bkgmask_           (config.value().bkgmsk()),
     sigmask_           (config.value().sigmsk()),
     testflag_          (config.value().testflag()),
@@ -31,8 +27,6 @@ namespace mu2e
 
 
   void DBSPhysClustererMLP::init() {
-    if (!useMLQuality_) return;
-
     ConfigFileLookupPolicy configFile;
 
     // Load SOFIE keras model
@@ -163,10 +157,7 @@ namespace mu2e
       return a.time() < b.time();
     });
 
-    cleanupSingleHits(clusters, chcol);
-
     for (auto& cluster : clusters) {
-      calculateCluster(cluster, chcol);
       classifyCluster(cluster, chcol);
     }
   }
@@ -259,73 +250,16 @@ namespace mu2e
 
 
   //----------------------------------------------------------------------------------------------------------
-  void DBSPhysClustererMLP::cleanupSingleHits(BkgClusterCollection& clusters, const ComboHitCollection& chcol)
-  {
-    std::vector<size_t> singleIdxInCollection;
-    std::vector<BkgCluster*> multiHitClusters;
-
-    for (size_t i = 0; i < clusters.size(); ++i) {
-      if (clusters[i].hits().size() == 1) {
-        singleIdxInCollection.push_back(i);
-      } else {
-        multiHitClusters.push_back(&clusters[i]);
-      }
-    }
-
-    std::vector<size_t> mergedIndices;
-
-    for (size_t idx : singleIdxInCollection) {
-      BkgCluster& singleCluster = clusters[idx];
-      int singleHitIdx = singleCluster.hits()[0];
-      const ComboHit& singleHit = chcol[singleHitIdx];
-      float singleTime = singleHit.correctedTime();
-      float singlePhi = std::atan2(singleHit.pos().y(), singleHit.pos().x());
-
-      bool matched = false;
-      for (auto& multiCluster : multiHitClusters) {
-        for (int hitIdx : multiCluster->hits()) {
-          const ComboHit& hit = chcol[hitIdx];
-          float dt = std::abs(hit.correctedTime() - singleTime);
-          if (dt > cleanupDeltaTime_) continue;
-
-          float hitPhi = std::atan2(hit.pos().y(), hit.pos().x());
-          float dphi = hitPhi - singlePhi;
-          dphi = std::abs(std::atan2(std::sin(dphi), std::cos(dphi)));
-          if (dphi > cleanupDeltaPhi_) continue;
-
-          multiCluster->addHit(singleHitIdx);
-          singleCluster.hits().clear();
-          mergedIndices.push_back(idx);
-          matched = true;
-          break;
-        }
-        if (matched) break;
-      }
-    }
-
-    std::sort(mergedIndices.rbegin(), mergedIndices.rend());
-    for (size_t idx : mergedIndices) {
-      clusters.erase(clusters.begin() + idx);
-    }
-
-    if (diag_ > 1 && !mergedIndices.empty()) {
-      std::cout << "[DBSPhysClustererMLP::cleanupSingleHits] merged " << mergedIndices.size()
-                << " single-hit clusters into multi-hit clusters" << std::endl;
-    }
-  }
-
-
-  //----------------------------------------------------------------------------------------------------------
   void DBSPhysClustererMLP::classifyCluster(BkgCluster& cluster, const ComboHitCollection& chcol)
   {
     // Multi-hit clusters: keras quality = 1.0 (background)
-    if (cluster.hits().size() > 2) {
+    if (cluster.hits().size() > 1) {
       cluster.setKerasQ(1.0f);
       return;
     }
 
-    // Single-hit clusters: use ML if enabled, otherwise default to 0.0 (signal)
-    if (cluster.hits().size() == 1 && useMLQuality_ && sofiePtr_) {
+    // Single-hit clusters: use ML classification
+    if (cluster.hits().size() == 1 && sofiePtr_) {
       classifyMLSingleHits(cluster, chcol);
     } else {
       cluster.setKerasQ(0.0f);
