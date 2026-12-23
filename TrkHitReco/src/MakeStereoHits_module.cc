@@ -53,6 +53,7 @@ namespace mu2e {
         fhicl::Atom<float>               uvres    { Name("UVRes"),   Comment("Resolution in U,V (X,Y) plane") };
         fhicl::Atom<float>               minRho   { Name("MinRho"),   Comment("Minimum transverse radius of combination (mm)") };
         fhicl::Atom<float>               maxRho   { Name("MaxRho"),   Comment("Maximum transverse radius of combination (mm)") };
+        fhicl::Atom<float>               maxRhoDrift { Name("MaxRhoDrift"),   Comment("Max allowed drift between intermediate and final positions (mm)") };
         fhicl::Atom<float>               minE     { Name("MinimumEnergy"),         Comment("Minimum straw energy deposit (MeV)")};
         fhicl::Atom<float>               maxE     { Name("MaximumEnergy"),         Comment("Maximum straw energy deposit (MeV)")};
         fhicl::Atom<unsigned>            maxfsep  { Name("MaxFaceSeparation"),   Comment("max separation between faces") };
@@ -82,6 +83,7 @@ namespace mu2e {
       float         _maxChisq;   // maximum chisquared to allow making stereo hits
       float         _uvvar;      // intrinsic variance in UV plane
       float         _minrho, _maxrho;   // transverse radius range
+      float         _maxrhodrift;       // max allowed drift between intermediate and final positions
       float         _minE, _maxE; // edep cuts
       unsigned      _maxfsep;    // max face separation
       float         _maxDz;      // max z sepration
@@ -93,7 +95,7 @@ namespace mu2e {
 
       std::array<std::vector<StrawId>,StrawId::_nupanels > _panelOverlap;   // which panels overlap each other
       void genMap();
-      void fillComboHit(ComboHit& ch, CombineStereoPoints const& cpts, ComboHitCollection const& inchcol) const;
+      void fillComboHit(ComboHit& ch, CombineStereoPoints const& cpts, ComboHitCollection const& inchcol, float intermediateRho) const;
   };
 
   MakeStereoHits::MakeStereoHits(const art::EDProducer::Table<Config>& config) :
@@ -109,6 +111,7 @@ namespace mu2e {
     _uvvar(config().uvres()*config().uvres()),
     _minrho(config().minRho()),
     _maxrho(config().maxRho()),
+    _maxrhodrift(config().maxRhoDrift()),
     _minE(config().minE()),
     _maxE(config().maxE()),
     _maxfsep(config().maxfsep()),
@@ -165,6 +168,7 @@ namespace mu2e {
       // create a combiner seeded on this hit
       CombineStereoPoints cpts(_uvvar);
       cpts.addPoint(StereoPoint(ch1.pos(),ch1.uDir(),ch1.uVar(),ch1.vVar()),ihit);
+      float intermediateRho = cpts.point().point().pos2().R();  // Store initial position
       if( (!_testflag) ||( ch1.flag().hasAllProperties(_shsel) && (!ch1.flag().hasAnyProperty(_shrej))) ){
         // loop over the panels which overlap this hit's panel
         for (auto sid : _panelOverlap[ch1.strawId().uniquePanel()]) {
@@ -187,12 +191,13 @@ namespace mu2e {
                   double dchi2 = cpts.dChi2(twodpt);
                   if(_debug > 3) std::cout << " dchisq = " << dchi2;
                   if(dchi2 < _maxChisq){
-                    // provisionally add this hit
+                    // provisionally add this hit and check position consistency
                     cpts.addPoint(twodpt,jhit);
                     auto rho = cpts.point().point().pos2().R();
                     if(_debug > 4) std::cout << " rho = " << rho << std::endl;
                     if(rho < _maxrho && rho > _minrho ){
                       if(_debug > 3) std::cout << " added index";
+                      intermediateRho = rho;  // Update intermediate position as we add hits
                       used[jhit] = true;
                     } else {
                       // remove the point
@@ -208,7 +213,7 @@ namespace mu2e {
       }
       if(cpts.nPoints() >1){
         // create the combined hit
-        fillComboHit(combohit,cpts,inchcol);
+        fillComboHit(combohit,cpts,inchcol,intermediateRho);
       } else {
         // only 1 combo hit: either failed pre-selection or no matching hits.  Just reference the initial hit
         combohit.init(ch1,ihit);
@@ -235,7 +240,7 @@ namespace mu2e {
     event.put(std::move(chcol));
   }
 
-  void MakeStereoHits::fillComboHit(ComboHit& combohit, CombineStereoPoints const& cpts, ComboHitCollection const& inchcol) const {
+  void MakeStereoHits::fillComboHit(ComboHit& combohit, CombineStereoPoints const& cpts, ComboHitCollection const& inchcol, float intermediateRho) const {
     if(_debug > 1){
       std::cout << "Combining " << cpts.nPoints() << " hits" << std::endl;
     }
@@ -247,27 +252,38 @@ namespace mu2e {
       // if the fit succeeded and has enough NDOF use it to fill the ComboHit
       if(sth){
         combohit._pos = sline.pos(sline.z0());
-        // create a 2-D point from the upper component of this
-        TwoDPoint spt(sline.pars().Sub<TwoDPoint::SVEC>(0), sline.cov().Sub<TwoDPoint::SMAT>(0,0));
-        // use this covariance to define the u direction
-        combohit._udir = spt.udir();
-        // project the covariances
-        combohit._uvar = spt.uvar();
-        combohit._vvar = spt.vvar();
-        // convert slopes from the fit into a direction and direction errors
-        combohit._hdir = sline.dir();
-        TwoDPoint::SMAT dmat = sline.cov().Sub<TwoDPoint::SMAT>(StereoLine::dxdz,StereoLine::dxdz);
-        // variance is on cos(theta), so a flat prior
-        TwoDPoint::SVEC R = sline.pars().Sub<TwoDPoint::SVEC>(StereoLine::dxdz);
-        auto rmag = R(0)*R(0) + R(1)*R(1);
-        TwoDPoint::SVEC dCostdR =  R * std::pow(1.0 + rmag,-1.5);
-        TwoDPoint::SVEC dPhidR = TwoDPoint::SVEC(-R(1),R(0)) * (1.0/rmag);
-        combohit._hcostvar = ROOT::Math::Similarity(dCostdR,dmat);
-        combohit._hphivar = ROOT::Math::Similarity(dPhidR,dmat);
-        // fit quality
-        combohit._qual = TMath::Prob(sline.chisq(),sline.ndof());
-        // flag this hit as having stereo line information
-        combohit._flag.merge(StrawHitFlag::sline);
+        // validate that stereo line fit position is consistent with intermediate position
+        float finalRho = combohit._pos.Rho();
+        float rhoDrift = fabs(finalRho - intermediateRho);
+        if(_debug > 2) std::cout << "  Stereo line fit: intermediate rho=" << intermediateRho
+                                  << " final rho=" << finalRho << " drift=" << rhoDrift << std::endl;
+        if(rhoDrift > _maxrhodrift){
+          if(_debug > 1) std::cout << "  WARNING: stereo line fit drifted rho by " << rhoDrift
+                                    << " mm (limit=" << _maxrhodrift << "), falling back to chi2 average" << std::endl;
+          sth = false;  // Fall back to chi2-averaged position
+        } else {
+          // create a 2-D point from the upper component of this
+          TwoDPoint spt(sline.pars().Sub<TwoDPoint::SVEC>(0), sline.cov().Sub<TwoDPoint::SMAT>(0,0));
+          // use this covariance to define the u direction
+          combohit._udir = spt.udir();
+          // project the covariances
+          combohit._uvar = spt.uvar();
+          combohit._vvar = spt.vvar();
+          // convert slopes from the fit into a direction and direction errors
+          combohit._hdir = sline.dir();
+          TwoDPoint::SMAT dmat = sline.cov().Sub<TwoDPoint::SMAT>(StereoLine::dxdz,StereoLine::dxdz);
+          // variance is on cos(theta), so a flat prior
+          TwoDPoint::SVEC R = sline.pars().Sub<TwoDPoint::SVEC>(StereoLine::dxdz);
+          auto rmag = R(0)*R(0) + R(1)*R(1);
+          TwoDPoint::SVEC dCostdR =  R * std::pow(1.0 + rmag,-1.5);
+          TwoDPoint::SVEC dPhidR = TwoDPoint::SVEC(-R(1),R(0)) * (1.0/rmag);
+          combohit._hcostvar = ROOT::Math::Similarity(dCostdR,dmat);
+          combohit._hphivar = ROOT::Math::Similarity(dPhidR,dmat);
+          // fit quality
+          combohit._qual = TMath::Prob(sline.chisq(),sline.ndof());
+          // flag this hit as having stereo line information
+          combohit._flag.merge(StrawHitFlag::sline);
+        }
       }
     }
     // otherwise, fall back to the 2D projection
