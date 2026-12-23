@@ -35,9 +35,11 @@ namespace mu2e
 
     // Load z-score normalization constants
     // Expected format (one line per feature): <name> <mean> <std>
-    // Order must match kerasvars: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits
-    static const std::array<std::string, 7> kFeatureNames = {
-      "qual", "uVar", "vVar", "wireRes", "hcostRes", "hphiRes", "nStrawHits"
+    // Order must match kerasvars: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits,
+    //                             energyDep, transRes, uPos, vPos, phi
+    static const std::array<std::string, 12> kFeatureNames = {
+      "qual", "uVar", "vVar", "wireRes", "hcostRes", "hphiRes", "nStrawHits",
+      "energyDep", "transRes", "uPos", "vPos", "phi"
     };
     std::map<std::string, size_t> nameToIdx;
     for (size_t i = 0; i < kFeatureNames.size(); ++i) nameToIdx[kFeatureNames[i]] = i;
@@ -278,8 +280,9 @@ namespace mu2e
     int hitIdx = cluster.hits()[0];
     const ComboHit& hit = chcol[hitIdx];
 
-    // Extract features: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits
-    std::array<float, 7> kerasvars;
+    // Extract features: qual, uVar, vVar, wireRes, hcostRes, hphiRes, nStrawHits,
+    //                   energyDep, transRes, uPos, vPos, phi
+    std::array<float, 12> kerasvars;
     kerasvars[0] = hit.qual();
     kerasvars[1] = hit.uVar();
     kerasvars[2] = hit.vVar();
@@ -287,10 +290,15 @@ namespace mu2e
     kerasvars[4] = hit.hcostRes();
     kerasvars[5] = hit.hphiRes();
     kerasvars[6] = static_cast<float>(hit.nStrawHits());
+    kerasvars[7] = hit.energyDep();
+    kerasvars[8] = hit.transRes();
+    kerasvars[9] = hit.uPos();
+    kerasvars[10] = hit.vPos();
+    kerasvars[11] = hit.phi();
 
     // Apply z-score normalization
-    std::array<float, 7> normalized;
-    for (size_t i = 0; i < 7; ++i) {
+    std::array<float, 12> normalized;
+    for (size_t i = 0; i < 12; ++i) {
       normalized[i] = (kerasvars[i] - normMean_[i]) / normStd_[i];
     }
 
@@ -307,6 +315,11 @@ namespace mu2e
                 << " hcostRes=" << kerasvars[4]
                 << " hphiRes=" << kerasvars[5]
                 << " nStrawHits=" << kerasvars[6]
+                << " energyDep=" << kerasvars[7]
+                << " transRes=" << kerasvars[8]
+                << " uPos=" << kerasvars[9]
+                << " vPos=" << kerasvars[10]
+                << " phi=" << kerasvars[11]
                 << " kerasQ=" << kerasout[0] << std::endl;
     }
   }
